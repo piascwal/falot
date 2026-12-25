@@ -39,6 +39,7 @@ import {
   percerRond,
   portéesCone,
   portéesRond,
+  RAYONS,
   RAYONS_FOND,
   raccourcir,
   rayonsSource,
@@ -70,7 +71,16 @@ function preparerRayons(
   const { joueur, zone } = partie;
   const { cam, W, H } = ecran;
   if (portee)
-    joueur.rayons = portéesCone(zone, joueur.x, joueur.y, joueur.regard, portee, cone);
+    joueur.rayons = portéesCone(
+      zone,
+      joueur.x,
+      joueur.y,
+      joueur.regard,
+      portee,
+      cone,
+      RAYONS,
+      true,
+    );
   for (const p of eclaires) {
     p.rayonsRelais = portéesCone(
       zone,
@@ -552,8 +562,20 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
   // couloir d'à côté à travers un mur. Il se recalcule à chaque image, lui,
   // puisqu'il se déplace.
   if (r > 1) {
-    joueur.rayonsHalo = portéesRond(zone, joueur.x, joueur.y, r);
-    percerRond(tctx, jx, jy, r, 1, joueur.rayonsHalo, ecran, zone, joueur.x, joueur.y);
+    joueur.rayonsHalo = portéesRond(zone, joueur.x, joueur.y, r, true);
+    percerRond(
+      tctx,
+      jx,
+      jy,
+      r,
+      1,
+      joueur.rayonsHalo,
+      ecran,
+      zone,
+      joueur.x,
+      joueur.y,
+      true,
+    );
   }
   if (portee)
     percerCone(

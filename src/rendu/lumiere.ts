@@ -18,6 +18,7 @@ import { TAU } from '../coeur/geometrie.js';
 import { solide, vueLibre } from '../coeur/monde/grille.js';
 import type { Source, Zone } from '../coeur/types.js';
 import type { Ecran } from './ecran.js';
+import { ecartDuHaut } from './parois.js';
 
 // croyait se faire repérer à travers une cloison — la détection, elle, testait
 // déjà la ligne de vue, mais l'affichage mentait.
@@ -43,6 +44,7 @@ export function portéesCone(
    *  relais ou un regard de Guet est dessiné en transparence, et personne n'y
    *  compte les facettes — on ne paie donc la finesse que là où elle se voit. */
   rayons = RAYONS,
+  arete = false,
 ): number[] {
   const out = new Array<number>(rayons + 1);
   for (let i = 0; i <= rayons; i++) {
@@ -52,7 +54,7 @@ export function portéesCone(
     // ce mur noir, ce qui n'a aucun sens — et le pas fixe enjambait un coin
     // rasé en diagonale. `distanceMur` saute de frontière en frontière, mord
     // la paroi qu'il touche, et ne la traverse jamais.
-    out[i] = distanceMur(zone, wx, wy, Math.cos(a), Math.sin(a), portee);
+    out[i] = distanceMur(zone, wx, wy, Math.cos(a), Math.sin(a), portee, arete);
   }
   return out;
 }
@@ -142,6 +144,10 @@ export const RAYONS_ROND = 64;
  */
 export const PENOMBRE = 2;
 
+/** Ce que la lumière de Falot déborde sur le dessus d'un mur, en pixels : de
+ *  quoi voir l'arête et le lierre qui la passe, pas le couronnement. */
+const LISERE = 15;
+
 // Parcours de grille : on saute de frontière de case en frontière de case, si
 // bien qu'aucune case traversée n'est omise. Un pas fixe, lui, enjambe un coin
 // dès qu'il le rase en diagonale — mesuré au pas de 0,2 case, 7 rayons sur
@@ -156,6 +162,9 @@ function distanceMur(
   dx: number,
   dy: number,
   portee: number,
+  /** La lumière s'arrête à l'arête du mur (voir `parois.ts`) : c'est celle de
+   *  Falot, dont on voit les faces dressées. Sinon, la morsure fixe. */
+  arete = false,
 ): number {
   let cx = Math.floor(wx / CASE),
     cy = Math.floor(wy / CASE);
@@ -169,11 +178,14 @@ function distanceMur(
   let tY = ady < 1e-9 ? Infinity : (dy > 0 ? (cy + 1) * CASE - wy : wy - cy * CASE) / ady;
   for (let garde = 0; garde < 400; garde++) {
     let t: number;
+    let face: number;
     if (tX < tY) {
+      face = adx;
       t = tX;
       cx += versX;
       tX += sautX;
     } else {
+      face = ady;
       t = tY;
       cy += versY;
       tY += sautY;
@@ -198,7 +210,15 @@ function distanceMur(
       // LA MORSURE FAIT PRESQUE UNE CASE. À un cinquième, on ne voyait qu'un
       // liseré du mur et la pierre restait noire : tout le travail sur les
       // tuiles ne se voyait que par terre.
-      const morsure = CASE * (porte ? 0.55 : fendue ? 1 : 0.85);
+      //
+      // CELLE DE FALOT SUIT LA HAUTEUR DU MUR. Elle éclaire la face dressée,
+      // passe l'arête d'un rien, et s'arrête : un dessus de mur allumé jusqu'au
+      // milieu ramenait la paroi au niveau du sol. La hauteur se mesure en
+      // travers du mur, donc un rayon de biais va d'autant plus loin.
+      const morsure =
+        arete && !porte && !fendue
+          ? Math.min(CASE * 1.6, (ecartDuHaut(t * face) + LISERE) / Math.max(0.05, face))
+          : CASE * (porte ? 0.55 : fendue ? 1 : 0.85);
       // ELLE TRAVERSE LES PIERRES CONTIGUËS, et s'arrête à la dernière.
       //
       // On la bornait à la sortie de la PREMIÈRE case touchée. Ça ne fuyait
@@ -232,11 +252,17 @@ function distanceMur(
   return portee;
 }
 
-export function portéesRond(zone: Zone, wx: number, wy: number, portee: number): number[] {
+export function portéesRond(
+  zone: Zone,
+  wx: number,
+  wy: number,
+  portee: number,
+  arete = false,
+): number[] {
   const out = new Array<number>(RAYONS_ROND);
   for (let i = 0; i < RAYONS_ROND; i++) {
     const a = (i / RAYONS_ROND) * TAU;
-    out[i] = distanceMur(zone, wx, wy, Math.cos(a), Math.sin(a), portee);
+    out[i] = distanceMur(zone, wx, wy, Math.cos(a), Math.sin(a), portee, arete);
   }
   return out;
 }
@@ -299,6 +325,7 @@ function coinsDeSalle(
   wx: number,
   wy: number,
   portee: number,
+  arete: boolean,
 ): void {
   const sx = Math.floor(wx / CASE);
   const sy = Math.floor(wy / CASE);
@@ -320,7 +347,17 @@ function coinsDeSalle(
       const py = (cy + dy + 0.5) * CASE - wy;
       if (Math.hypot(px, py) > portee) continue;
       if (!vueLibre(zone, wx, wy, (cx + dx + 0.5) * CASE, (cy + dy + 0.5) * CASE)) continue;
-      chemin.rect(cx * CASE - ecran.cam.x, cy * CASE - ecran.cam.y, CASE + 1, CASE + 1);
+      const x0 = cx * CASE - ecran.cam.x;
+      const y0 = cy * CASE - ecran.cam.y;
+      if (!arete) {
+        chemin.rect(x0, y0, CASE + 1, CASE + 1);
+        continue;
+      }
+      // Pour Falot, le coin s'arrête où s'arrêtent les deux faces qui s'y
+      // rejoignent : la case entière faisait un carré clair derrière l'angle.
+      const w = ecartDuHaut(Math.abs((cx + (dx > 0 ? 1 : 0)) * CASE - wx)) + LISERE;
+      const h = ecartDuHaut(Math.abs((cy + (dy > 0 ? 1 : 0)) * CASE - wy)) + LISERE;
+      chemin.rect(dx > 0 ? x0 + CASE - w : x0, dy > 0 ? y0 + CASE - h : y0, w, h);
     }
 }
 
@@ -338,6 +375,7 @@ export function percerRond(
   zone?: Zone,
   wx = 0,
   wy = 0,
+  arete = false,
 ): void {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(0,0,0,${force})`);
@@ -354,7 +392,7 @@ export function percerRond(
   chemin.closePath();
   // Les coins de salle, dans LE MÊME chemin : un seul perçage, un seul
   // dégradé, aucune couture et aucun arc.
-  if (ecran && zone) coinsDeSalle(ecran, chemin, zone, wx, wy, r);
+  if (ecran && zone) coinsDeSalle(ecran, chemin, zone, wx, wy, r, arete);
   c.fill(chemin);
 }
 

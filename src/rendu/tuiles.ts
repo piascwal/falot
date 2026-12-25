@@ -227,7 +227,10 @@ function grainObjet(
 
 export interface Tuiles {
   sol: HTMLCanvasElement;
+  /** La brique : ce qu'on voit d'un mur de face (voir `parois.ts`). */
   mur: HTMLCanvasElement;
+  /** Le dessus d'un mur, vu de haut : de larges dalles de couronnement. */
+  dessus: HTMLCanvasElement;
   cendre: HTMLCanvasElement;
   /** Le manche et le collier d'une torche : ce qui ne brûle pas. */
   torche: HTMLCanvasElement;
@@ -587,6 +590,31 @@ export function tuiles(): Tuiles {
   // posé, un mur est bâti ou taillé.
   const mur = planche('#050509', 26, MUR_APPAREIL);
 
+  // LE DESSUS DU MUR. Depuis que la face se dessine à part, la case de mur ne
+  // montre plus que son couronnement : de grandes dalles mates, plus sombres
+  // que le sol. Un dessus aussi clair que le dallage se lirait comme un étage
+  // où l'on peut marcher.
+  const dessus = planche('#0d0d15', 21, (c, d) => {
+    for (let i = 0; i < 6; i++) {
+      const w = T * (0.4 + d() * 0.34);
+      const h = T * (0.34 + d() * 0.3);
+      const g = 20 + Math.round(d() * 9);
+      caillou(
+        c,
+        d() * T - w * 0.3,
+        d() * T - h * 0.3,
+        w,
+        h,
+        T * 0.03,
+        (d() - 0.5) * 0.05,
+        `rgb(${g},${g},${g + 11})`,
+      );
+    }
+    nappes(c, d, 12);
+    grain(c, d, 8);
+    felure(c, d, 'rgba(0,0,0,0.6)');
+  });
+
   const cendre = planche('#2a2a38', 48, (c, d) => {
     // LE SOL BRÛLÉ : plus clair, grumeleux, et il craque sous qui se presse.
     for (let i = 0; i < 90; i++) {
@@ -694,6 +722,7 @@ export function tuiles(): Tuiles {
   planches = {
     sol,
     mur,
+    dessus,
     cendre,
     torche,
     charbon,
