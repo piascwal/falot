@@ -11,7 +11,7 @@
 
 import { clamp } from '../coeur/geometrie.js';
 import { lancerPierre } from '../coeur/regles/pierre.js';
-import { prendreOuLacherLaTorche } from '../coeur/regles/torche.js';
+import { toucherLaTorche } from '../coeur/regles/torche.js';
 import type { Partie, Point } from '../coeur/types.js';
 import { RAYON_MANCHE } from '../rendu/gestes.js';
 
@@ -19,9 +19,15 @@ export function brancherPointeur(
   canvas: HTMLCanvasElement,
   bouton: HTMLButtonElement,
   partie: Partie,
+  cam: Readonly<Point>,
 ): void {
   const manche = partie.entrees.manche;
   const visee = partie.entrees.visee;
+
+  // LE TOUCHER BREF : un doigt posé et levé sans avoir glissé. Il ne dirige
+  // rien, donc il peut désigner — et la seule chose à désigner, c'est la torche.
+  let poseA = 0;
+  let glisse = 0;
 
   const pointCanvas = (e: PointerEvent): Point => {
     const r = canvas.getBoundingClientRect();
@@ -32,6 +38,7 @@ export function brancherPointeur(
     const dx = p.x - manche.ox;
     const dy = p.y - manche.oy;
     const d = Math.hypot(dx, dy);
+    glisse = Math.max(glisse, d);
     manche.force = clamp(d / RAYON_MANCHE, 0, 1);
     if (d > 0.01) {
       manche.dx = dx / d;
@@ -51,6 +58,8 @@ export function brancherPointeur(
     manche.dx = 0;
     manche.dy = 0;
     manche.force = 0;
+    poseA = e.timeStamp;
+    glisse = 0;
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -64,6 +73,10 @@ export function brancherPointeur(
       manche.actif = false;
       manche.force = 0;
       manche.id = null;
+      if (t === 'pointerup' && glisse < 12 && e.timeStamp - poseA < 320 && !partie.gele) {
+        const p = pointCanvas(e);
+        toucherLaTorche(partie, p.x + cam.x, p.y + cam.y);
+      }
     });
   }
 
@@ -107,16 +120,6 @@ export function brancherPointeur(
     visee.actif = false;
   });
 
-  bouton.addEventListener('click', (e) => e.preventDefault());
-}
-
-/** Le bouton torche : un geste, pas un maintien — on prend, ou on repose. */
-export function brancherTorche(bouton: HTMLButtonElement, partie: Partie): void {
-  bouton.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    prendreOuLacherLaTorche(partie);
-  });
   bouton.addEventListener('click', (e) => e.preventDefault());
 }
 

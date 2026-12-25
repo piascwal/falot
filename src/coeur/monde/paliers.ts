@@ -68,7 +68,7 @@ export const PALIERS: readonly Palier[] = [
     numero: 3,
     nom: 'Le souffle',
     neuf: 'souffle',
-    murmure: 'Souffle ta lumière : tu ne verras plus rien, eux non plus.',
+    murmure: 'Éteins ta lumière : tu ne verras plus rien, eux non plus.',
   },
   {
     numero: 4,
@@ -80,7 +80,8 @@ export const PALIERS: readonly Palier[] = [
     numero: 5,
     nom: 'La torche',
     neuf: 'torche',
-    murmure: 'Une torche se décroche. Aucun d’eux n’approche d’une flamme plus grande.',
+    murmure:
+      'Touche une torche proche pour la prendre. Aucun d’eux n’approche d’une telle flamme.',
   },
   {
     numero: 6,

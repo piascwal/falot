@@ -12,7 +12,6 @@ import { BONUS, FORMES } from '../coeur/formes.js';
 import { clamp } from '../coeur/geometrie.js';
 import { forme, rangPierre } from '../coeur/lectures.js';
 import { SOUFFLE_MAX } from '../coeur/regles/joueur.js';
-import { torcheSousLaMain } from '../coeur/regles/torche.js';
 import type { Partie } from '../coeur/types.js';
 import { tuiles } from '../rendu/tuiles.js';
 
@@ -33,10 +32,8 @@ export interface Hud {
   maj(partie: Partie): void;
   /** Le bouton pierre, dont les entrées ont besoin pour la visée. */
   pierre: HTMLButtonElement;
-  /** Le bouton souffle, tenu tant qu'on veut rester couvert. */
+  /** Le bouton qui éteint le faisceau, tenu tant qu'on veut rester couvert. */
   souffle: HTMLButtonElement;
-  /** Le bouton torche : décrocher une torche, ou la reposer. */
-  torche: HTMLButtonElement;
 }
 
 /**
@@ -110,7 +107,6 @@ export function creerHud(): Hud {
   const elToast = el('toast');
   const elPierre = el<HTMLButtonElement>('pierre');
   const elSouffle = el<HTMLButtonElement>('souffle');
-  const elTorche = el<HTMLButtonElement>('torche');
   const elActions = el('actions');
   const elHud = el('hud');
   const elPierreN = el('pierre-n');
@@ -139,7 +135,6 @@ export function creerHud(): Hud {
   return {
     pierre: elPierre,
     souffle: elSouffle,
-    torche: elTorche,
     maj(partie: Partie): void {
       const { joueur, zone } = partie;
       const f = forme(joueur);
@@ -217,11 +212,6 @@ export function creerHud(): Hud {
         // l'anneau montre alors ce qu'il reste à attendre.
         elSouffle.disabled = joueur.souffleBloque;
       }
-
-      // Le bouton n'apparaît que s'il y a quelque chose à décrocher, ou qu'on
-      // tient déjà une torche.
-      cacher(elTorche, !joueur.torche && !torcheSousLaMain(partie));
-      elTorche.classList.toggle('tenu', joueur.torche !== null);
 
       // --- les pastilles de lumières : on ne les reconstruit que si le compte bouge ---
       const etat = `${zone.sortie.lumieres}/${zone.requis}`;

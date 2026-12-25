@@ -27,6 +27,7 @@ import {
 } from '../coeur/lectures.js';
 import { vueLibre } from '../coeur/monde/grille.js';
 import { eclaireParAutrui, estEclaire } from '../coeur/regles/lumiere.js';
+import { torcheSousLaMain } from '../coeur/regles/torche.js';
 import { decouper } from '../coeur/texte.js';
 import type { Partie, Perso } from '../coeur/types.js';
 import { dessinerBilan } from './bilan.js';
@@ -819,6 +820,23 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
     ctx.globalAlpha = 0.5;
     dessinerTorche(ecran, t, 0, temps);
     ctx.restore();
+  }
+
+  // CELLE QU'ON PEUT PRENDRE : un anneau qui bat, là où il faut poser le doigt.
+  const aPrendre = joueur.torche ? null : torcheSousLaMain(partie);
+  if (aPrendre) {
+    const u = (temps * 0.9) % 1;
+    const tx = aPrendre.x - cam.x;
+    const ty = aPrendre.y - cam.y;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255,214,140,0.9)';
+    ctx.beginPath();
+    ctx.arc(tx, ty, D.taille * 0.85, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255,214,140,${0.7 * (1 - u)})`;
+    ctx.beginPath();
+    ctx.arc(tx, ty, D.taille * (0.85 + u * 0.7), 0, TAU);
+    ctx.stroke();
   }
 
   // LES YEUX DANS LE NOIR. La seule chose qu'on distingue d'un inconnu. On

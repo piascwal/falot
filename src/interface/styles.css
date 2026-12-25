@@ -536,7 +536,8 @@ button:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#pierre .pleine {
+#pierre .pleine,
+#souffle .pleine {
   fill: color-mix(in srgb, var(--teinte) 32%, transparent);
 }
 #pierre .facette {
@@ -604,7 +605,7 @@ button:focus-visible {
   opacity: 0.55;
   pointer-events: none;
 }
-/* LE SOUFFLE, tenu : il s'enfonce et s'assombrit, parce que c'est exactement ce
+/* ÉTEINDRE SA LAMPE, tenu : il s'enfonce et s'assombrit, parce que c'est exactement ce
    que fait Falot — il se couvre, et il n'y voit plus rien. */
 #souffle {
   --teinte: var(--bleu);
@@ -613,15 +614,25 @@ button:focus-visible {
   transform: scale(0.88);
   filter: brightness(0.6);
 }
-#torche {
-  --teinte: #ffb45c;
+#souffle svg {
+  width: 58%;
+  height: 58%;
+  overflow: visible;
 }
-#torche.tenu {
-  background-image: radial-gradient(
-    circle,
-    rgba(255, 150, 60, 0.55),
-    rgba(40, 20, 12, 0.95)
-  );
+/* la barre se détache de la lampe par un vide de la couleur du bouton */
+#souffle .barre-fond {
+  stroke: var(--encre);
+  stroke-width: 5;
+}
+#souffle .barre-trait {
+  stroke-width: 2.3;
+}
+/* tenu, la lampe ne donne plus rien : ses rayons s'en vont */
+#souffle .rai {
+  transition: opacity 0.12s;
+}
+#souffle.tenu .rai {
+  opacity: 0;
 }
 
 /* La pierre vient d'apprendre quelque chose : deux ondes partent du bouton. On
