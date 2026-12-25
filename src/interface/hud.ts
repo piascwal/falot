@@ -196,6 +196,8 @@ export function creerHud(): Hud {
       // soit arrivé — au prologue, sa chute est la seule chose à regarder.
       if (vu.carton !== zone && !partie.chute && !partie.gele) {
         vu.carton = zone;
+        // en haut de l'étage, la caméra bute et Falot serait sous son titre
+        elCarton.classList.toggle('bas', joueur.y < window.innerHeight * 0.4);
         el('carton-no').textContent = `Étage ${zone.numero}`;
         el('carton-nom').textContent = zone.nom || 'Le Puits sans fin';
         rejouer(elCarton, 'on');

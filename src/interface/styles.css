@@ -411,6 +411,9 @@ button:focus-visible {
   pointer-events: none;
   visibility: hidden;
 }
+.carton.bas {
+  top: 46%;
+}
 .carton.on {
   animation: carton 3.4s linear both;
 }
@@ -1301,7 +1304,8 @@ button:focus-visible {
   .logo {
     margin-bottom: 5.5rem;
   }
-  .carton {
+  .carton,
+  .carton.bas {
     top: 56%;
   }
 }
