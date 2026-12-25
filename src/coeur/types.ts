@@ -70,6 +70,9 @@ export interface Perso extends Corps {
   /** A-t-il déjà payé son calmage ? Une lumière ne rapporte qu'une fois. */
   prime: boolean;
   compteCalme: number;
+  /** Ce qu'il lui reste d'élan depuis le dernier faisceau, en secondes : tant
+   *  qu'il y en a, elle continue de se rallumer toute seule. */
+  elan: number;
   fuit: number;
   abri: boolean;
   /**

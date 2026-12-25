@@ -334,6 +334,24 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
     const plein = p.calme || repere;
     // elle flotte : son ombre le dit, et elle seule
     dessinerOmbre(ecran, p, D.taille, p.eclaire || p.calme ? 1 : 0.6);
+    // LA FLAMME QUI PREND : une lueur derrière elle, et l'anneau qui se ferme.
+    // Le corps qui se remplit ne se lisait pas à trente pixels de haut.
+    if (recharge > 0 && recharge < 1) {
+      const rx = p.x - cam.x;
+      const ry = p.y - cam.y;
+      poserHalo(ctx, rx, ry, D.taille * (1 + recharge * 1.4), RALLUME, 0.75);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(8,8,14,0.6)';
+      ctx.beginPath();
+      ctx.arc(rx, ry, D.taille * 0.92, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = RALLUME;
+      ctx.beginPath();
+      ctx.arc(rx, ry, D.taille * 0.92, -Math.PI / 2, -Math.PI / 2 + TAU * recharge);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
     dessinerTete(
       ecran,
       p,
@@ -671,6 +689,8 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
   for (const p of zone.persos) {
     if (p.calme && !p.eteint)
       percerDisque(tctx, p.x - cam.x, p.y - cam.y, D.taille * 2.1, 0.95);
+    // celle qui prend feu se voit aussi quand le faisceau l'a quittée
+    else if (p.elan > 0) percerDisque(tctx, p.x - cam.x, p.y - cam.y, D.taille * 1.9, 0.9);
     // Une sentinelle qui t'a repéré se montre en entier : c'est le signal le
     // plus important du jeu, il ne doit pas rester caché dans le noir.
     // Un Guet qui a entendu quelque chose se montre aussi : c'est la réponse

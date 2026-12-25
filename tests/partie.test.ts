@@ -111,6 +111,40 @@ describe('le faisceau', () => {
   });
 });
 
+describe('un faisceau qui passe', () => {
+  /** Balaye une lumière à trois cases, le faisceau ne faisant que la croiser. */
+  const croiser = (p: Partie, q: Perso, duree: number) => {
+    for (let i = 0; i < Math.round(2.5 / PAS); i++) {
+      const t = i * PAS;
+      p.joueur.x = q.x - CASE * 1.5;
+      p.joueur.y = q.y;
+      p.joueur.vx = p.joueur.vy = 0;
+      p.joueur.regard = t < duree ? -0.8 + (1.6 * t) / duree : Math.PI;
+      avancer(p, PAS);
+    }
+  };
+
+  it('suffit à rallumer celle qu’il croise', () => {
+    const p = creerPartie({ grain: 'CROISE', etage: 2 });
+    const q = lumieres(p)[0];
+    p.zone.persos = [q];
+    croiser(p, q, 0.4);
+    expect(q.calme).toBe(true);
+    expect(q.suit).toBe(true);
+  });
+
+  it('ne rallume pas une farouche du premier coup, mais du deuxième', () => {
+    const p = creerPartie({ grain: 'CROISE', etage: 7 });
+    const q = lumieres(p)[0];
+    p.zone.persos = [q];
+    croiser(p, q, 0.3);
+    expect(q.compteCalme).toBeGreaterThan(0);
+    expect(q.calme).toBe(false);
+    croiser(p, q, 0.6);
+    expect(q.calme).toBe(true);
+  });
+});
+
 describe('les formes', () => {
   it('montent aux seuils annoncés, et jamais avant', () => {
     const p = creerPartie({ grain: 'FORMES' });
