@@ -43,6 +43,7 @@ export function nouveauPerso(
     prime: false, // a-t-elle déjà payé son calmage ?
     aveugle: 0,
     compteCalme: 0,
+    elan: 0,
     tremble: rnd() * TAU,
     humeur: HUMEURS.INTRIGUE,
     fuit: 0,

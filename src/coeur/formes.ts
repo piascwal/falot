@@ -162,6 +162,12 @@ export const RALLUME = '#a8f0c8';
 // laquelle on VOIT son corps se remplir : la barre de chargement, c'est elle.
 export const DUREE_CALME = 1.1;
 
+// UN FAISCEAU QUI PASSE SUFFIT. Il fallait le TENIR sur elle pendant tout ce
+// temps, or Falot regarde où il marche : mesuré, un faisceau qui la croisait en
+// une seconde ou moins ne la sauvait jamais, et rien ne disait qu'il l'avait
+// touchée. Une fois prise, la flamme continue donc toute seule ce temps-là.
+export const ELAN_CALME = 1;
+
 // moitié de la vitesse de pointe du joueur : au-delà, on court vraiment
 const SEUIL_COURSE = 150;
 

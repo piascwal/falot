@@ -64,6 +64,7 @@ export function paniquer(partie: Partie, q: Perso): void {
   q.suit = false;
   q.calme = false;
   q.compteCalme = 0;
+  q.elan = 0;
   q.fuit = 1.2;
   const a = Math.atan2(q.y - joueur.y, q.x - joueur.x);
   q.vx += Math.cos(a) * 420;
@@ -132,6 +133,7 @@ export function eteindre(partie: Partie): void {
     p.suit = false;
     p.calme = false;
     p.compteCalme = 0;
+    p.elan = 0;
     p.rang = 0;
     p.fuit = 0.8;
     emettre(partie, p.x, p.y - D.taille * 0.8, '#8fd0ff', 8, 60);

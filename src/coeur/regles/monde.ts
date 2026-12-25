@@ -18,7 +18,7 @@
  */
 
 import { CASE, D, PORTEE_OEIL, PORTEE_VUE } from '../dimensions.js';
-import { BONUS, DUREE_CALME, EMOTIONS } from '../formes.js';
+import { BONUS, DUREE_CALME, ELAN_CALME, EMOTIONS, RALLUME } from '../formes.js';
 import {
   aBonus,
   aTrait,
@@ -224,7 +224,18 @@ export function majRegles(partie: Partie, dt: number): void {
       p.farouche &&
       joueur.eteint &&
       Math.hypot(p.x - joueur.x, p.y - joueur.y) < CASE * 1.15;
-    if (!enDouceur && !p.eclaire) continue;
+    if (p.eclaire) {
+      // LE CONTACT SE VOIT TOUT DE SUITE : elle sursaute et jette des
+      // étincelles, avant même d'avoir commencé à se remplir.
+      if (p.elan <= 0) {
+        p.vsy += 5;
+        p.vsx -= 5;
+        emettre(partie, p.x, p.y - D.taille * 0.3, RALLUME, 9, 95);
+        onde(partie, p.x, p.y, CASE * 0.75, RALLUME);
+      }
+      p.elan = ELAN_CALME;
+    } else p.elan = Math.max(0, p.elan - dt);
+    if (!enDouceur && p.elan <= 0) continue;
     p.compteCalme += p.farouche && !enDouceur ? dt / 2 : dt;
     if (p.compteCalme > DUREE_CALME) {
       p.calme = true;
