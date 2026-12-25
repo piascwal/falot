@@ -11,7 +11,7 @@ import { avancer, creerPartie, PAS, PAS_MAX_PAR_IMAGE } from './coeur/partie.js'
 import type { Point } from './coeur/types.js';
 import { montrerToast } from './coeur/voix.js';
 import { brancherClavier } from './entrees/clavier.js';
-import { brancherPointeur, brancherSouffle, brancherTorche } from './entrees/pointeur.js';
+import { brancherPointeur, brancherSouffle } from './entrees/pointeur.js';
 import { brancherDiagnostic } from './interface/diagnostic.js';
 import { creerHud } from './interface/hud.js';
 import {
@@ -51,9 +51,8 @@ const partie = creerPartie({
 const ecran = creerEcran(canvas);
 const hud = creerHud();
 
-brancherPointeur(canvas, hud.pierre, partie);
+brancherPointeur(canvas, hud.pierre, partie, ecran.cam);
 brancherSouffle(hud.souffle, partie);
-brancherTorche(hud.torche, partie);
 brancherClavier(partie);
 if (reglages.has('diag')) brancherDiagnostic(ecran);
 

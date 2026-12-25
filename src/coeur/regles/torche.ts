@@ -55,6 +55,18 @@ export function prendreOuLacherLaTorche(partie: Partie): void {
   montrerToast(partie, 'Tu la portes — aucun d’eux n’approchera, et tous te verront');
 }
 
+/**
+ * On la prend en la TOUCHANT, et on la repose pareil. Elle avait son bouton, un
+ * troisième à côté de deux autres, qui surgissait et s'en allait : on ne garde
+ * que ceux qui servent tout le temps. Vrai si le doigt était bien sur elle.
+ */
+export function toucherLaTorche(partie: Partie, x: number, y: number): boolean {
+  const t = partie.joueur.torche ?? torcheSousLaMain(partie);
+  if (!t || Math.hypot(t.x - x, t.y - y) > CASE * 0.85) return false;
+  prendreOuLacherLaTorche(partie);
+  return true;
+}
+
 /** La torche portée suit la main : un peu devant, un peu au-dessus. */
 export function majTorche(partie: Partie, dt: number): void {
   const { joueur } = partie;

@@ -32,7 +32,7 @@ import { DUREE_FIN, tempsFin } from '../src/coeur/regles/fin.js';
 import { SOUFFLE_MAX } from '../src/coeur/regles/joueur.js';
 import { eclaireParAutrui } from '../src/coeur/regles/lumiere.js';
 import { eteindre } from '../src/coeur/regles/progression.js';
-import { prendreOuLacherLaTorche } from '../src/coeur/regles/torche.js';
+import { prendreOuLacherLaTorche, toucherLaTorche } from '../src/coeur/regles/torche.js';
 import type { Partie, Perso, PointRonde } from '../src/coeur/types.js';
 
 const guets = (p: Partie) => p.zone.persos.filter((q) => q.emotion === EMOTIONS.COLERE);
@@ -586,6 +586,17 @@ describe('porter la torche (étage 5)', () => {
     p.joueur.x += CASE * 4;
     avancer(p, PAS);
     expect(t.x).toBe(ou.x); // elle reste où on l'a posée
+  });
+
+  it('se prend et se repose en la touchant, et seulement elle', () => {
+    const { p, t } = scene(5);
+    expect(toucherLaTorche(p, t.x + CASE * 2, t.y)).toBe(false);
+    expect(p.joueur.torche).toBe(null);
+    expect(toucherLaTorche(p, t.x + 10, t.y)).toBe(true);
+    expect(p.joueur.torche).toBe(t);
+    avancer(p, PAS);
+    expect(toucherLaTorche(p, p.joueur.x, p.joueur.y)).toBe(true);
+    expect(p.joueur.torche).toBe(null);
   });
 
   it('ne met pas à l’abri : ce qu’on porte trahit, ce qui est posé efface', () => {
