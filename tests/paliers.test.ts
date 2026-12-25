@@ -502,7 +502,7 @@ describe('la meute (étage 11)', () => {
 });
 
 describe('les farouches (étage 7)', () => {
-  it('reculent devant un faisceau au lieu de se rallumer', () => {
+  it('reculent devant un faisceau, et lui résistent', () => {
     const p = creerPartie({ grain: 'FAROUCHE', etage: 7 });
     const q = lumieres(p).find((a) => a.farouche);
     if (!q) throw new Error('pas de farouche à l’étage 7');
@@ -514,6 +514,20 @@ describe('les farouches (étage 7)', () => {
     for (let i = 0; i < 60; i++) avancer(p, PAS);
     expect(Math.hypot(q.x - p.joueur.x, q.y - p.joueur.y)).toBeGreaterThan(d0);
     expect(q.calme).toBe(false);
+  });
+
+  it('finissent par se rallumer si l’on insiste avec le faisceau', () => {
+    const p = creerPartie({ grain: 'FAROUCHE', etage: 7 });
+    p.zone.persos = p.zone.persos.filter((a) => a.farouche);
+    const q = lumieres(p)[0];
+    for (let i = 0; i < 200 && !q.calme; i++) {
+      p.joueur.x = q.x - CASE * 0.9;
+      p.joueur.y = q.y;
+      p.joueur.regard = 0;
+      avancer(p, PAS);
+    }
+    expect(q.calme).toBe(true);
+    expect(q.suit).toBe(true);
   });
 
   it('se laissent reprendre par un Falot éteint, tout près', () => {

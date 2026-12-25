@@ -430,7 +430,7 @@ export function genererZone(
     }
 
     // LES FAROUCHES. Toutes les lumières de cet étage en ont trop vu de près :
-    // aucune ne se laisse rallumer au faisceau. C'est la salle entière qui
+    // toutes reculent devant le faisceau, et lui résistent. C'est la salle entière qui
     // enseigne, pas une exception cachée dans un coin.
     if (traits.includes('farouches')) {
       for (const q of persos) if (q.emotion !== EMOTIONS.COLERE) q.farouche = true;

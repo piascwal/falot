@@ -215,14 +215,17 @@ export function majRegles(partie: Partie, dt: number): void {
   // Une lampe qu'on gagne en la regardant, et qu'on choisit où allumer.
   for (const p of zone.persos) {
     if (p.emotion === EMOTIONS.COLERE || p.calme || p.livre) continue;
-    // Une FAROUCHE a trop vu de lumière : le faisceau la fait reculer au lieu
-    // de la rallumer (voir `majPersos`). On ne la reprend qu'en venant tout
-    // près, éteint — c'est-à-dire avec ce que l'étage 3 a appris.
-    const gagne = p.farouche
-      ? joueur.eteint && Math.hypot(p.x - joueur.x, p.y - joueur.y) < CASE * 1.15
-      : p.eclaire;
-    if (!gagne) continue;
-    p.compteCalme += dt;
+    // Une FAROUCHE a trop vu de lumière : le faisceau la fait reculer (voir
+    // `majPersos`), et il lui faut le double du temps. Mais IL MARCHE : un
+    // étage entier où éclairer quelqu'un ne le sauve plus ne se lisait pas
+    // comme une nuance, il se lisait comme un jeu cassé. Le bon geste reste
+    // celui de l'étage 3 : venir tout près, éteint, et c'est fait d'un coup.
+    const enDouceur =
+      p.farouche &&
+      joueur.eteint &&
+      Math.hypot(p.x - joueur.x, p.y - joueur.y) < CASE * 1.15;
+    if (!enDouceur && !p.eclaire) continue;
+    p.compteCalme += p.farouche && !enDouceur ? dt / 2 : dt;
     if (p.compteCalme > DUREE_CALME) {
       p.calme = true;
       p.suit = true;
