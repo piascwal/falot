@@ -84,6 +84,54 @@ function murDuFond(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   return brique;
 }
 
+/** Couché, les boutons passent à droite : lui se met à gauche, sous le titre. */
+const couche = (W: number, H: number): boolean => W > H && H <= 560;
+const axe = (W: number, H: number): number => W * (couche(W, H) ? 0.225 : 0.5);
+
+interface Cuit {
+  cle: string;
+  image: HTMLCanvasElement;
+}
+let fondCuit: Cuit | null = null;
+let bord: Cuit | null = null;
+
+/** Une toile de côté, à `e` pixel par point. */
+function toile(W: number, H: number, e: number): CanvasRenderingContext2D {
+  const c = document.createElement('canvas').getContext('2d');
+  if (!c) throw new Error("Pas de contexte 2D pour l'accueil.");
+  c.canvas.width = Math.ceil(W * e);
+  c.canvas.height = Math.ceil(H * e);
+  c.scale(c.canvas.width / W, c.canvas.height / H);
+  return c;
+}
+
+/** Le mur du fond, et le jour qui descend de tout en haut. */
+function leFond(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  monte: number,
+  haut: number,
+): void {
+  ctx.fillStyle = '#07070d';
+  ctx.fillRect(0, 0, W, H);
+  const m = murDuFond(ctx);
+  if (m) {
+    m.setTransform(new DOMMatrix().translate(0, monte * 0.55).scale(0.62));
+    ctx.fillStyle = m;
+    ctx.globalAlpha = 0.4;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+  const cx = axe(W, H);
+  const jour = ctx.createRadialGradient(cx, -H * 0.15, 0, cx, -H * 0.15, H * 1.15);
+  jour.addColorStop(0, `rgba(120,160,220,${0.24 + haut * 0.1})`);
+  jour.addColorStop(0.5, 'rgba(34,42,74,0.3)');
+  jour.addColorStop(1, 'rgba(7,7,13,0.92)');
+  ctx.fillStyle = jour;
+  ctx.fillRect(0, 0, W, H);
+}
+
 /** Une lampe au bout de sa chaîne. Son verre est vide, ou presque. */
 function pendue(
   ecran: Ecran,
@@ -161,28 +209,22 @@ export function dessinerAccueil(ecran: Ecran, temps: number): void {
   ecran.cam.y = 0;
   const monte = hauteur * H;
 
-  // --- le mur du fond, et le jour qui descend de tout en haut ---
-  ctx.fillStyle = '#07070d';
-  ctx.fillRect(0, 0, W, H);
-  const m = murDuFond(ctx);
-  if (m) {
-    m.setTransform(new DOMMatrix().translate(0, monte * 0.55).scale(0.62));
-    ctx.fillStyle = m;
-    ctx.globalAlpha = 0.4;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
+  const cx = axe(W, H);
+  // le mur ne bouge que quand la vue monte : au repos on le repose tout fait
+  if (Math.abs(visee - hauteur) > 0.0015) leFond(ctx, W, H, monte, hauteur);
+  else {
+    const cle = `${W}/${H}/${visee}`;
+    if (!fondCuit || fondCuit.cle !== cle) {
+      const c = toile(W, H, 1);
+      leFond(c, W, H, visee * H, visee);
+      fondCuit = { cle, image: c.canvas };
+    }
+    ctx.drawImage(fondCuit.image, 0, 0, W, H);
   }
-  const cx = W / 2;
-  const jour = ctx.createRadialGradient(cx, -H * 0.15, 0, cx, -H * 0.15, H * 1.15);
-  jour.addColorStop(0, `rgba(120,160,220,${0.24 + hauteur * 0.1})`);
-  jour.addColorStop(0.5, 'rgba(34,42,74,0.3)');
-  jour.addColorStop(1, 'rgba(7,7,13,0.92)');
-  ctx.fillStyle = jour;
-  ctx.fillRect(0, 0, W, H);
 
   // --- le rai de lumière, jusqu'à lui ---
   // posé juste au-dessus des boutons, quelle que soit la hauteur du téléphone
-  const pied = Math.max(H * 0.45, Math.min(H * 0.64, H - 345));
+  const pied = couche(W, H) ? H * 0.88 : Math.max(H * 0.45, Math.min(H * 0.64, H - 345));
   const solY = pied + monte;
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 3; i++) {
@@ -240,17 +282,30 @@ export function dessinerAccueil(ecran: Ecran, temps: number): void {
   }
 
   // le bord de l'écran se referme : on regarde par un trou
-  const v = ctx.createRadialGradient(cx, H * 0.48, H * 0.26, cx, H * 0.48, H * 0.72);
-  v.addColorStop(0, 'rgba(4,4,9,0)');
-  v.addColorStop(1, 'rgba(4,4,9,0.86)');
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, W, H);
+  const mi = W / 2;
+  if (!bord || bord.cle !== `${W}/${H}`) {
+    const c = toile(W, H, 0.125);
+    const v = c.createRadialGradient(
+      mi,
+      H * 0.48,
+      Math.max(W, H) * 0.26,
+      mi,
+      H * 0.48,
+      Math.max(W, H) * 0.72,
+    );
+    v.addColorStop(0, 'rgba(4,4,9,0)');
+    v.addColorStop(1, 'rgba(4,4,9,0.86)');
+    c.fillStyle = v;
+    c.fillRect(0, 0, W, H);
+    bord = { cle: `${W}/${H}`, image: c.canvas };
+  }
+  ctx.drawImage(bord.image, 0, 0, W, H);
 }
 
 /** Le fond du puits : le tas de lampes mortes, les yeux, et lui dessus. */
 function lePied(ecran: Ecran, solY: number, temps: number, t: number): void {
   const { ctx, W, H } = ecran;
-  const cx = W / 2;
+  const cx = axe(W, H);
   // des yeux, dans les coins : ils s'ouvrent, ils se ferment
   for (let i = 0; i < 5; i++) {
     const cote = i % 2 ? 1 : -1;

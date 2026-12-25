@@ -47,7 +47,8 @@ Raccourcis de développement dans l'URL : `?etage=4` démarre directement à cet
 - **Pas de framework d'interface**. Le HUD, c'est une douzaine de nœuds DOM mis
   à jour une fois par image ; React se battrait avec la boucle de rendu pour rien.
 - **Vitest** + **fast-check** pour les tests, **Biome** pour le lint et le format.
-- **Zéro asset** : tout est dessiné, y compris les visages.
+- **Personnages, menu, ville et scènes de la fin** : tracés en code, sans image.
+  Deux polices embarquées : Fraunces pour le récit, Nunito pour l'interface.
 
 ## Le découpage
 

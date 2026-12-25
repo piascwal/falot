@@ -41,11 +41,12 @@ function ligne(
   couleur: string,
   vu: number,
   avance: number,
+  mx: number,
 ): void {
   if (vu <= 0.01) return;
   const { ctx, W } = ecran;
   const large = Math.min(W * 0.78, 340);
-  const x0 = (W - large) / 2;
+  const x0 = mx - large / 2;
   ctx.save();
   ctx.globalAlpha = vu;
   ctx.translate(0, (1 - vu) * 18);
@@ -108,14 +109,20 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
   // jusqu'à ce que tout l'étage tienne dans la moitié haute de l'écran.
   const k = clamp(bilan.t / 1.1, 0, 1);
   const doux = 1 - (1 - k) * (1 - k) * (1 - k);
-  const haut = Math.min(H * 0.52, H - 345);
-  const vise = Math.min((W * 0.86) / zone.largeur, (haut * 0.82) / zone.hauteur);
+  // Couché, le plan passe à gauche et les comptes à droite : empilés, il ne
+  // restait au plan que la hauteur d'un timbre-poste.
+  const couche = W > H * 1.25;
+  const pw = couche ? W * 0.5 : W;
+  const ph = couche ? H : Math.min(H * 0.52, H - 345);
+  const mx = couche ? W * 0.74 : W / 2;
+  const haut = couche ? Math.max(28, H / 2 - 160) : ph;
+  const vise = Math.min((pw * 0.86) / zone.largeur, (ph * 0.82) / zone.hauteur);
   const ech = 1 + (vise - 1) * doux;
   const cx = partie.joueur.x + (zone.largeur / 2 - partie.joueur.x) * doux;
   const cy = partie.joueur.y + (zone.hauteur / 2 - partie.joueur.y) * doux;
 
   ctx.save();
-  ctx.translate(W / 2, haut / 2);
+  ctx.translate(W / 2 + (pw / 2 - W / 2) * doux, ph / 2);
   ctx.scale(ech, ech);
   ctx.translate(-cx, -cy);
 
@@ -155,8 +162,17 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
   ctx.strokeStyle = 'rgba(255,190,100,0.16)';
   ctx.lineWidth = CASE * 1.1;
   ctx.stroke(clair); // la lueur qui déborde un peu de ce qu'on a éclairé
-  ctx.fillStyle = '#d99a4c';
+  ctx.fillStyle = '#b9803f';
   ctx.fill(clair);
+  // le dallage, et l'ombre du mur du haut : c'est elle qui creuse la salle
+  ctx.strokeStyle = 'rgba(20,12,16,0.16)';
+  ctx.lineWidth = 5;
+  ctx.stroke(sol);
+  ctx.fillStyle = 'rgba(12,9,20,0.45)';
+  for (let y = 0; y < zone.lignes; y++)
+    for (let x = 0; x < zone.cols; x++)
+      if (!zone.mur[y][x] && (y === 0 || zone.mur[y - 1][x]))
+        ctx.fillRect(x * CASE - 1, y * CASE, CASE + 2, CASE * 0.36);
   for (const q of [...zone.torches.filter((f) => f.reste > 0), ...zone.braises])
     if (Math.hypot(q.x - depart.x, q.y - depart.y) < front)
       poserHalo(ctx, q.x, q.y, q.r * 1.15, '#ffe9a8', 0.95);
@@ -196,16 +212,16 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
   ctx.globalAlpha = vu;
   ctx.font = `800 15px ${TITRAGE}`;
   ctx.fillStyle = '#ffc873';
-  ctx.fillText(`Étage ${bilan.etage}`, W / 2, haut + 6);
+  ctx.fillText(`Étage ${bilan.etage}`, mx, haut + 6);
   ctx.font = `650 31px ${RECIT}`;
   ctx.fillStyle = '#fff1d2';
-  ctx.fillText(zone.nom || 'Le Puits sans fin', W / 2, haut + 40);
+  ctx.fillText(zone.nom || 'Le Puits sans fin', mx, haut + 40);
   ctx.restore();
 
   // LES ÉTOILES tombent l'une après l'autre, une fois les barres remplies.
   const gagnees = etoilesDe(bilan);
   for (let i = 0; i < 3; i++) {
-    const ex = W / 2 + (i - 1) * 46;
+    const ex = mx + (i - 1) * 46;
     const ey = haut + 74 - (i === 1 ? 5 : 0);
     ctx.fillStyle = `rgba(120,134,180,${0.22 * vu})`;
     etoile(ctx, ex, ey, 17);
@@ -252,6 +268,7 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
     '#ffe9a8',
     passer(0),
     avanceA,
+    mx,
   );
   ligne(
     ecran,
@@ -262,6 +279,7 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
     RALLUME,
     passer(1),
     avanceB,
+    mx,
   );
   ligne(
     ecran,
@@ -272,6 +290,7 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
     bilan.morts === 0 ? '#a8f0c8' : '#ff7a6b',
     passer(2),
     avanceC,
+    mx,
   );
 
   if (parfait) {
@@ -279,7 +298,7 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
     texteCerne(
       ecran,
       'Rien n’est resté dans le noir.',
-      W / 2,
+      mx,
       y0 + 160,
       `rgba(168,240,200,${(0.8 + Math.sin(temps * 3) * 0.2) * vu})`,
       3.5,
@@ -291,6 +310,6 @@ export function dessinerBilan(ecran: Ecran, partie: Partie, temps: number): void
     ctx.textAlign = 'center';
     ctx.font = `800 15px ${TITRAGE}`;
     ctx.fillStyle = `rgba(255,233,168,${(0.55 + 0.35 * Math.sin(temps * 3.4)) * vu})`;
-    ctx.fillText('Touche pour monter', W / 2, H - 34);
+    ctx.fillText('Touche pour monter', mx, H - 34);
   }
 }

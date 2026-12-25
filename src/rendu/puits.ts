@@ -359,7 +359,7 @@ export function dessinerPuits(ecran: Ecran, partie: Partie, temps: number): void
   if (recit && lu > 0.01) {
     ctx.textAlign = 'center';
     ctx.font = `italic 500 18px ${RECIT}`;
-    const lignes = decouper(recit, Math.max(22, Math.floor(W / 11)));
+    const lignes = decouper(recit, Math.max(22, Math.min(40, Math.floor(W / 15))));
     const y0 = H * 0.3 - lignes.length * 11;
     for (let i = 0; i < lignes.length; i++)
       texteCerne(
