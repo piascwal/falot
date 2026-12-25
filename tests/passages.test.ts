@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CASE } from '../src/coeur/dimensions.js';
-import { EMOTIONS } from '../src/coeur/formes.js';
+import { EMOTIONS, FORMES } from '../src/coeur/formes.js';
 import { avancer, creerPartie, PAS } from '../src/coeur/partie.js';
 import { DUREE_BILAN } from '../src/coeur/regles/bilan.js';
 import { eteindre } from '../src/coeur/regles/progression.js';
@@ -118,9 +118,9 @@ describe('franchir un Seuil', () => {
     expect(p.puits).toBeNull();
     expect(p.numeroZone).toBe(2);
     expect(p.chute?.sens).toBe('bas');
-    // et il repart Peureux : le Seuil lui a tout pris
-    expect(p.joueur.niveau).toBe(0);
-    expect(p.joueur.eclat).toBe(0);
+    // le Seuil lui a repris sa puissance, mais jamais le faisceau
+    expect(p.joueur.niveau).toBe(1);
+    expect(p.joueur.eclat).toBe(FORMES[1].seuil);
   });
 });
 

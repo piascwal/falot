@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CASE, D, PORTEE_VUE } from '../src/coeur/dimensions.js';
 import { DUREE_CALME, EMOTIONS, FORMES, PIERRE } from '../src/coeur/formes.js';
+import { porteeFaisceau } from '../src/coeur/lectures.js';
 import { distances, solideEn } from '../src/coeur/monde/grille.js';
 import { avancer, creerPartie, PAS } from '../src/coeur/partie.js';
 import { majJelly } from '../src/coeur/regles/joueur.js';
@@ -82,6 +83,31 @@ describe('le déterminisme', () => {
     scenario(a);
     scenario(b);
     expect(empreinte(a)).toBe(empreinte(b));
+  });
+});
+
+describe('le faisceau', () => {
+  it('se gagne au premier étage, puis ne se reperd plus', () => {
+    expect(porteeFaisceau(creerPartie({ grain: 'RAI' }).joueur)).toBe(0);
+    for (let etage = 2; etage <= 12; etage++)
+      expect(porteeFaisceau(creerPartie({ grain: 'RAI', etage }).joueur)).toBeGreaterThan(
+        0,
+      );
+  });
+
+  it('rallume, dès l’arrivée, une lumière de chaque étage', () => {
+    for (let etage = 2; etage <= 12; etage++) {
+      const p = creerPartie({ grain: 'RAI', etage });
+      p.zone.persos = lumieres(p);
+      const q = p.zone.persos[0];
+      for (let i = 0; i < 260 && !q.calme; i++) {
+        p.joueur.x = q.x - CASE * 0.9;
+        p.joueur.y = q.y;
+        p.joueur.regard = 0;
+        avancer(p, PAS);
+      }
+      expect(q.calme, `étage ${etage}`).toBe(true);
+    }
   });
 });
 

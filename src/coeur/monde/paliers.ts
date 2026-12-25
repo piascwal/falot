@@ -92,7 +92,7 @@ export const PALIERS: readonly Palier[] = [
     numero: 7,
     nom: 'Les farouches',
     neuf: 'farouches',
-    murmure: 'Elles ont trop vu de lumière. Approche éteint.',
+    murmure: 'Elles fuient ta lumière. Insiste, ou approche éteint.',
   },
   {
     numero: 8,

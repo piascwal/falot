@@ -46,7 +46,7 @@ export interface RangPierre {
 // Une forme = une couleur, un halo, et EXACTEMENT UN verbe de plus. C'est la
 // règle : on ne découvre jamais deux mécaniques à la fois, sinon on n'en
 // comprend aucune.
-// Les seuils tiennent dans UNE zone, puisqu'on repart peureux à chaque fois.
+// Les seuils tiennent dans UNE zone, puisqu'on repart du faisceau à chaque fois.
 // Ils sont calés sur le PLAFOND réellement mesuré d'une zone — tout ramasser,
 // tout calmer, tout livrer : 108 en zone 1, 122 en zone 3, 177 en zone 6.
 // On montait quatre formes en une poignée de secondes ; chaque palier demande
