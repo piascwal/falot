@@ -15,12 +15,13 @@ import { brancherPointeur, brancherSouffle, brancherTorche } from './entrees/poi
 import { brancherDiagnostic } from './interface/diagnostic.js';
 import { creerHud } from './interface/hud.js';
 import {
+  brancherPause,
   descendre,
   poserLEcranTitre,
   retenirPrologue,
-  retourAuTitre,
 } from './interface/ouverture.js';
 import { retenirBilan, retenirLaFin } from './interface/sauvegarde.js';
+import { dessinerAccueil } from './rendu/accueil.js';
 import { chargerAtlas, poserLAtlas } from './rendu/atlas.js';
 import { chargerDecors } from './rendu/decors.js';
 import {
@@ -99,9 +100,8 @@ if (demande) {
 } else {
   // `?debug` ouvre tous les étages dans la grille de l'écran-titre
   poserLEcranTitre(partie);
-  // La flèche du HUD : elle ramène au choix des étages, dans le jeu.
-  document.getElementById('retour')?.addEventListener('click', () => retourAuTitre(partie));
 }
+brancherPause(partie);
 
 // Le prologue franchi est la seule chose que le jeu retient d'une session à
 // l'autre. Le cœur ne fait que lever le drapeau ; l'écriture est ici.
@@ -194,7 +194,10 @@ function corpsBoucle(maintenant: number): void {
   try {
     cadrer(ecran, partie, partie.recadrer, ecart);
     partie.recadrer = false;
-    dessiner(ecran, partie, maintenant / 1000);
+    // Au menu, c'est l'accueil qu'on regarde : il se dessine sur la même toile.
+    if (document.body.classList.contains('au-menu'))
+      dessinerAccueil(ecran, maintenant / 1000);
+    else dessiner(ecran, partie, maintenant / 1000);
   } finally {
     for (const [m, x, y] of vrais) {
       m.x = x;
@@ -209,6 +212,16 @@ function corpsBoucle(maintenant: number): void {
 tuiles();
 
 requestAnimationFrame(boucle);
+
+// LES DEUX POLICES, pour ce que la TOILE écrit. Le CSS charge une police quand
+// un élément s'en sert ; le canevas, lui, prend celle de secours sans rien dire
+// et ne se corrige jamais.
+for (const police of [
+  "800 16px 'Nunito Variable'",
+  "500 16px 'Fraunces Variable'",
+  "italic 500 16px 'Fraunces Variable'",
+])
+  void document.fonts?.load(police).catch(() => {});
 
 // LA PLANCHE DE SPRITES, si elle existe. On ne l'attend pas : le jeu démarre
 // dessiné à la main, et chaque forme qui a une image la prend dès qu'elle est

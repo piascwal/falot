@@ -26,7 +26,7 @@ import type { Partie } from '../coeur/types.js';
 import type { Ecran } from './ecran.js';
 import { dalleDePierre, paroisDePierre } from './puits.js';
 import { FOYER, GRILLE, masque, pluie, quatre, VOLUME } from './quatre.js';
-import { texteCerne } from './texte.js';
+import { RECIT, texteCerne } from './texte.js';
 import { dessinerOmbre, dessinerTete } from './visages.js';
 
 /** Le bleu de Falot. Il ne change plus : il a tout donné, il reste Peureux.
@@ -60,10 +60,10 @@ function phrase(ecran: Ecran, txt: string, y: number, k: number): void {
   const vu = clamp(k / 0.16, 0, 1) * clamp((1 - k) / 0.16, 0, 1);
   if (vu <= 0.01) return;
   ctx.textAlign = 'center';
-  ctx.font = 'italic 16px Georgia, serif';
-  const lignes = decouper(txt, Math.max(24, Math.floor(W / 9)));
+  ctx.font = `italic 500 20px ${RECIT}`;
+  const lignes = decouper(txt, Math.max(22, Math.floor(W / 11.5)));
   for (let i = 0; i < lignes.length; i++)
-    texteCerne(ecran, lignes[i], W / 2, y + i * 24, `rgba(232,232,240,${0.78 * vu})`, 3.5);
+    texteCerne(ecran, lignes[i], W / 2, y + i * 27, `rgba(244,240,248,${0.96 * vu})`, 4);
 }
 
 /** Un halo rond. Toute la lumière de cette fin passe par là. */

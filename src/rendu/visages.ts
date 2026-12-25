@@ -12,10 +12,11 @@
 
 import { assombrir, eclaircir } from '../coeur/couleurs.js';
 import { HUMEURS, type Humeur, RALLUME } from '../coeur/formes.js';
-import { TAU } from '../coeur/geometrie.js';
+import { clamp, TAU } from '../coeur/geometrie.js';
 import type { Corps } from '../coeur/types.js';
 import { aUneImage, dessinerSprite } from './atlas.js';
 import type { Ecran } from './ecran.js';
+import { cligne } from './effets.js';
 
 /** Un rectangle aux coins ronds : la forme de tout le monde, ici. */
 export function carreArrondi(
@@ -169,7 +170,17 @@ export function dessinerTete(
   const demi = taille * 0.5;
 
   ctx.save();
-  ctx.translate(p.x - cam.x, p.y - cam.y);
+  // IL VIT MÊME À L'ARRÊT : il flotte, il respire, et il se penche dans sa
+  // course comme quelqu'un de pressé. Chacun a sa phase, sinon tout un convoi
+  // monte et descend d'un bloc.
+  const phase = p.tremble || 0;
+  const course = Math.min(1, Math.hypot(p.vx, p.vy) / 220);
+  const souffle = Math.sin(temps * 2.3 + phase);
+  const pas = Math.abs(Math.sin(temps * 11 + phase));
+  const leve = souffle * taille * 0.045 * (1 - course) - pas * taille * 0.13 * course;
+  ctx.translate(p.x - cam.x, p.y - cam.y + leve);
+  ctx.rotate(clamp(p.vx * 0.0007, -0.17, 0.17));
+  ctx.scale(1 - souffle * 0.012, 1 + souffle * 0.018);
   ctx.globalAlpha = opacite;
 
   const corps = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
@@ -229,12 +240,14 @@ export function dessinerTete(
   // L'humeur passe par les sourcils, la bouche et la pupille — jamais par la
   // géométrie du visage.
   const rOeil = demi * 0.22;
+  const paupiere =
+    p.aveugle > 0 || p.cligne > 0 || (sujet === 'falot' && !visee && cligne(temps));
   // en visée on ferme un œil : c'est le geste universel de qui ajuste
   const clinDoeil = visee ? 1 : 0;
   const px = Math.cos(p.regard) * rOeil * 0.42;
   const py = Math.sin(p.regard) * rOeil * 0.42;
   const encre = allume ? '#0a0a10' : couleur;
-  if (p.aveugle > 0 || p.cligne > 0) {
+  if (paupiere) {
     // aveuglée : les yeux se ferment. C'est le seul signe qui dit « elle ne
     // te voit plus » — sans lui, l'éclat n'a aucun effet visible.
     ctx.strokeStyle = encre;
@@ -271,6 +284,17 @@ export function dessinerTete(
       ctx.fillStyle = '#0a0a10';
       ctx.beginPath();
       ctx.arc(dx + px + frisson, oeilY + py, rPupille, 0, TAU);
+      ctx.fill();
+      // le point de lumière dans l'œil : un pixel, et il est vivant
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath();
+      ctx.arc(
+        dx + px + frisson - rPupille * 0.35,
+        oeilY + py - rPupille * 0.4,
+        rPupille * 0.34,
+        0,
+        TAU,
+      );
       ctx.fill();
       ctx.restore();
     }

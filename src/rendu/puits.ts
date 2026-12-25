@@ -18,7 +18,8 @@ import { decouper } from '../coeur/texte.js';
 import { RECIT_CAGE, RECIT_PLUS_HAUT } from '../coeur/textes.js';
 import type { Partie } from '../coeur/types.js';
 import type { Ecran } from './ecran.js';
-import { texteCerne } from './texte.js';
+import { poserHalo } from './lueurs.js';
+import { RECIT, TITRAGE, texteCerne } from './texte.js';
 import { tuiles } from './tuiles.js';
 import { dessinerTete } from './visages.js';
 
@@ -66,12 +67,15 @@ const corps = {
  * défile avec la caméra : c'est ce défilement qui fait qu'on MONTE, au lieu de
  * voir une texture collée sur l'écran.
  */
-let pierres: { mur: CanvasPattern | null; sol: CanvasPattern | null } | null = null;
-
-function motifs(ctx: CanvasRenderingContext2D): {
+interface Motifs {
   mur: CanvasPattern | null;
   sol: CanvasPattern | null;
-} {
+  /** la paroi du fond : le même mur, qui se cale à part */
+  fond: CanvasPattern | null;
+}
+let pierres: Motifs | null = null;
+
+function motifs(ctx: CanvasRenderingContext2D): Motifs {
   if (pierres) return pierres;
   const t = tuiles();
   const couper = (
@@ -88,7 +92,11 @@ function motifs(ctx: CanvasRenderingContext2D): {
     c.drawImage(planche, v * t.taille, 0, t.taille, t.taille, 0, 0, t.taille, t.taille);
     return ctx.createPattern(une, 'repeat');
   };
-  pierres = { mur: couper(t.mur, 2, 1.28), sol: couper(t.sol, 4, 1.5) };
+  pierres = {
+    mur: couper(t.mur, 2, 1.28),
+    sol: couper(t.sol, 4, 1.9),
+    fond: couper(t.mur, 1, 1.5),
+  };
   return pierres;
 }
 
@@ -136,8 +144,34 @@ export function paroisDePierre(
   };
   creux(0, xg);
   creux(W, xd);
-  ctx.strokeStyle = 'rgba(255,255,255,0.13)';
-  ctx.lineWidth = 1.5;
+  // LE FOND DU CONDUIT, derrière le vide : la même pierre, plus loin, donc plus
+  // sombre et qui défile moins vite. C'est cet écart qui creuse la cage.
+  if (pierre.fond && xd > xg) {
+    pierre.fond.setTransform(new DOMMatrix().translate(0, -decalage * 0.55).scale(0.36));
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = pierre.fond;
+    ctx.fillRect(xg, 0, xd - xg, H);
+    ctx.restore();
+    const g = ctx.createLinearGradient(xg, 0, xd, 0);
+    g.addColorStop(0, 'rgba(5,5,10,0.85)');
+    g.addColorStop(0.3, 'rgba(5,5,10,0.1)');
+    g.addColorStop(0.7, 'rgba(5,5,10,0.1)');
+    g.addColorStop(1, 'rgba(5,5,10,0.85)');
+    ctx.fillStyle = g;
+    ctx.fillRect(xg, 0, xd - xg, H);
+  }
+  // L'ARÊTE des deux parois, comme en haut des murs d'un étage (`parois.ts`)
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(4,4,10,0.55)';
+  ctx.beginPath();
+  ctx.moveTo(xg + 2, 0);
+  ctx.lineTo(xg + 2, H);
+  ctx.moveTo(xd - 2, 0);
+  ctx.lineTo(xd - 2, H);
+  ctx.stroke();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(176,188,226,0.42)';
   ctx.beginPath();
   ctx.moveTo(xg, 0);
   ctx.lineTo(xg, H);
@@ -162,7 +196,7 @@ export function dalleDePierre(
 ): void {
   const { ctx } = ecran;
   const pierre = motifs(ctx);
-  const ep = 11;
+  const ep = 16;
   if (pierre.sol) {
     caler(pierre.sol, 0, decalage);
     ctx.save();
@@ -174,6 +208,10 @@ export function dalleDePierre(
     ctx.fillStyle = 'rgba(6,6,11,0.55)';
     ctx.fillRect(x0, y - 3, o0 - x0, 3);
     ctx.fillRect(o1, y - 3, x1 - o1, 3);
+    // le nez de la dalle, qui prend la lumière
+    ctx.fillStyle = 'rgba(176,188,226,0.4)';
+    ctx.fillRect(x0, y - ep, o0 - x0, 1.6);
+    ctx.fillRect(o1, y - ep, x1 - o1, 1.6);
     ctx.restore();
   }
 }
@@ -182,19 +220,22 @@ export function dalleDePierre(
 function portail(ecran: Ecran, x: number, y: number, r: number, force: number): void {
   if (force <= 0.01) return;
   const { ctx } = ecran;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
-  g.addColorStop(0, `rgba(255,233,168,${0.32 * force})`);
-  g.addColorStop(0.5, `rgba(255,233,168,${0.1 * force})`);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  poserHalo(ctx, x, y, r * 3.6, '#ffe9a8', 0.55 * force);
+  // vu par la tranche : un disque couché, et la lumière qui en monte
+  const g = ctx.createLinearGradient(0, y, 0, y - r * 3.4);
+  g.addColorStop(0, `rgba(255,226,150,${0.42 * force})`);
+  g.addColorStop(1, 'rgba(255,226,150,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, r * 3.2, 0, TAU);
+  ctx.moveTo(x - r, y);
+  ctx.lineTo(x - r * 1.3, y - r * 3.4);
+  ctx.lineTo(x + r * 1.3, y - r * 3.4);
+  ctx.lineTo(x + r, y);
   ctx.fill();
-  ctx.strokeStyle = `rgba(255,233,168,${0.55 * force})`;
-  ctx.lineWidth = 2;
+  ctx.fillStyle = `rgba(255,244,206,${0.9 * force})`;
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.stroke();
+  ctx.ellipse(x, y, r, r * 0.26, 0, 0, TAU);
+  ctx.fill();
 }
 
 /** Ce qu'on voit du récit, de 0 à 1, selon la hauteur atteinte. */
@@ -261,7 +302,7 @@ export function dessinerPuits(ecran: Ecran, partie: Partie, temps: number): void
     ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.font = '700 13px Georgia, serif';
+    ctx.font = `900 15px ${TITRAGE}`;
     texteCerne(
       ecran,
       futur ? '?' : String(n),
@@ -295,7 +336,7 @@ export function dessinerPuits(ecran: Ecran, partie: Partie, temps: number): void
     // même bande que lui.
     if (n === puits.arrivee + 1 && recitLu(puits.h) <= 0.02) {
       ctx.textAlign = 'center';
-      ctx.font = 'italic 12px Georgia, serif';
+      ctx.font = `italic 500 14px ${RECIT}`;
       texteCerne(
         ecran,
         'personne n’est jamais monté si haut',
@@ -317,7 +358,7 @@ export function dessinerPuits(ecran: Ecran, partie: Partie, temps: number): void
   const lu = recitLu(puits.h);
   if (recit && lu > 0.01) {
     ctx.textAlign = 'center';
-    ctx.font = 'italic 15px Georgia, serif';
+    ctx.font = `italic 500 18px ${RECIT}`;
     const lignes = decouper(recit, Math.max(22, Math.floor(W / 11)));
     const y0 = H * 0.3 - lignes.length * 11;
     for (let i = 0; i < lignes.length; i++)
@@ -325,8 +366,8 @@ export function dessinerPuits(ecran: Ecran, partie: Partie, temps: number): void
         ecran,
         lignes[i],
         W / 2,
-        y0 + i * 22,
-        `rgba(232,232,240,${0.52 * lu})`,
+        y0 + i * 25,
+        `rgba(236,234,242,${0.86 * lu})`,
         3.5,
       );
   }

@@ -8,7 +8,14 @@
  */
 
 import { rgba } from '../coeur/couleurs.js';
+import { TAU } from '../coeur/geometrie.js';
 import type { Ecran } from './ecran.js';
+import { poserHalo } from './lueurs.js';
+
+/** Les deux voix du jeu : `TITRAGE` pour ce qui compte et ce qui nomme, `RECIT`
+ *  pour ce qui raconte. Les mêmes que dans `styles.css`. */
+export const TITRAGE = "'Nunito Variable', system-ui, sans-serif";
+export const RECIT = "'Fraunces Variable', Georgia, serif";
 
 export function texteCerne(
   ecran: Ecran,
@@ -38,19 +45,35 @@ export function flecheVers(
   const x = wx - cam.x,
     y = wy - cam.y;
   if (x > 30 && x < W - 30 && y > 80 && y < H - 30) return; // déjà à l'écran
+  // Au bord de l'écran, dans sa direction : une pastille qui respire et une
+  // pointe qui pousse vers dehors.
   const a = Math.atan2(y - H / 2, x - W / 2);
-  const rx = Math.min(W, H) * 0.38;
-  const px = W / 2 + Math.cos(a) * rx,
-    py = H / 2 + Math.sin(a) * rx;
+  const rx = W / 2 - 34;
+  const ry = H / 2 - 96;
+  const e = Math.min(
+    rx / Math.max(0.001, Math.abs(Math.cos(a))),
+    ry / Math.max(0.001, Math.abs(Math.sin(a))),
+  );
+  const pousse = Math.abs(Math.sin(temps * 3)) * 4;
   ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate(a);
-  ctx.fillStyle = rgba(couleur, 0.5 + Math.sin(temps * 4) * 0.2);
+  ctx.translate(W / 2 + Math.cos(a) * e, H / 2 + Math.sin(a) * e);
+  poserHalo(ctx, 0, 0, 34, couleur, 0.5);
+  ctx.fillStyle = 'rgba(14,13,20,0.9)';
+  ctx.strokeStyle = rgba(couleur, 0.9);
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(12, 0);
-  ctx.lineTo(-8, 7);
-  ctx.lineTo(-8, -7);
-  ctx.closePath();
+  ctx.arc(0, 0, 13, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = couleur;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.5, 0, TAU);
+  ctx.fill();
+  ctx.rotate(a);
+  ctx.beginPath();
+  ctx.moveTo(25 + pousse, 0);
+  ctx.lineTo(17 + pousse, 6);
+  ctx.lineTo(17 + pousse, -6);
   ctx.fill();
   ctx.restore();
 }
