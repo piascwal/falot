@@ -27,33 +27,41 @@
 <canvas id="jeu"></canvas>
 
 <div class="hud" id="hud">
-  <!-- Lien absolu, et non plus « ../index.html » : le jeu vivait dans le repo du
-       hub, il a son propre site maintenant. -->
-  <!-- LA FLÈCHE RAMÈNE AU HUB DU JEU, pas à celui du site : on revient
-       choisir un étage sans quitter la page. -->
-  <button type="button" class="back" id="retour" aria-label="Revenir au choix des étages">←</button>
-  <span class="zone" id="zone">ZONE 1</span>
-  <span class="lumieres" id="lumieres" aria-label="lumières livrées"></span>
+  <button type="button" class="touche" id="pause" aria-label="Pause">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+  </button>
+  <!-- L'ÉTAGE ET CE QU'IL DEMANDE, sur la même plaque : les deux se lisent
+       ensemble (« étage 3, il en faut encore une »). -->
+  <div class="plaque">
+    <span class="etage-no"><small>Étage</small><b id="zone">1</b></span>
+    <span class="lumieres" id="lumieres" aria-label="lumières livrées"></span>
+  </div>
   <!-- LA JAUGE D'ÉCLAT. Elle annonçait « PEUREUX → CURIEUX » : on lisait un
        changement de personnage alors qu'il n'y a qu'une montée en puissance —
-       et Falot reste ce petit peureux inquiet du début jusqu'au bout. Cinq
-       losanges qui s'allument, et la barre qui mène au suivant. Aucun nom. -->
-  <span class="jauge" id="jauge">
-    <span class="jauge-mots">
-      <em class="suite">Éclat</em>
+       et Falot reste ce petit peureux inquiet du début jusqu'au bout. Une
+       flamme qui grossit, cinq crans, et la barre qui mène au suivant. -->
+  <div class="jauge" id="jauge">
+    <div class="jauge-corps">
       <span class="rangs" id="rangs"></span>
+      <span class="barre" id="barre-boite"><i id="barre"></i></span>
+    </div>
+    <span class="medaille" id="medaille" aria-label="Éclat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.7 5.8 5.9 5.8 11.2a5.8 5.8 0 0 1-11.6 0c0-2.6 1.5-4 2.4-5.7.5 1.3 1.1 1.9 1.9 2.2C10.2 7.5 10.7 5 12 2.5z"/></svg>
     </span>
-    <span class="barre"><i id="barre"></i></span>
-    <!-- Le bonus en cours, juste en dessous et sur UNE seule ligne : son nom
-         coincé entre les deux barres semblait posé dessus. -->
+    <!-- Le bonus en cours, sous la jauge : son nom, et ce qu'il en reste. -->
     <span class="bonus" id="bonus">
       <b id="bonus-nom"></b>
       <span class="barre" id="bonus-barre"><i id="bonus-jauge"></i></span>
     </span>
-  </span>
+  </div>
 </div>
 
-
+<!-- LE CARTON D'ÉTAGE : le nom de l'endroit, une fois, en arrivant. -->
+<div class="carton" id="carton" aria-hidden="true">
+  <small id="carton-no"></small>
+  <b id="carton-nom"></b>
+  <i></i>
+</div>
 
 <div class="actions" id="actions">
   <!-- Le souffle n'apparaît qu'une fois que Falot s'en est souvenu (étage 3).
@@ -61,19 +69,40 @@
   <button type="button" class="rond souffle" id="souffle" hidden
           aria-label="Souffler sa lumière">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>
-      <path class="barre" d="M4.2 19.8 19.8 4.2"/>
+      <path d="M3 9.5h10.5a2.6 2.6 0 1 0-2.5-3.3M3 13h15a2.8 2.8 0 1 1-2.7 3.6M3 16.5h7.5a2 2 0 1 1-1.9 2.6"/>
     </svg>
   </button>
   <!-- Le bouton ne s'affiche que quand il y a une torche à portée de main, ou
        qu'on en tient une : un bouton qui ne sert à rien n'a rien à faire là. -->
-  <button type="button" class="rond torche" id="torche" hidden>TORCHE</button>
-  <button type="button" class="rond on" id="pierre">PIERRE<br><span id="pierre-n">1</span></button>
+  <button type="button" class="rond torche" id="torche" hidden aria-label="Prendre ou poser la torche">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 2.5c.5 2.7 3.7 3.9 3.7 7a3.7 3.7 0 0 1-7.4 0c0-1.7 1-2.6 1.6-3.7.4.9.7 1.2 1.2 1.4C11 5.7 11.2 4 12 2.5z"/>
+      <path d="M8.8 14.5h6.4M10.3 14.5l.7 7h2l.7-7"/>
+    </svg>
+  </button>
+  <button type="button" class="rond on" id="pierre" aria-label="Lancer une pierre">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path class="pleine" d="M7.2 9.2 11.5 6.5l5.3 1.3 2.7 4.7-1.8 5-5.7 2-5.5-2.2-2-4.3z"/>
+      <path class="facette" d="m7.2 9.2 4.6 3.3 5-4.7M11.8 12.5l.2 7"/>
+    </svg>
+    <span class="compte" id="pierre-n">1</span>
+  </button>
 </div>
 
 
 <div class="toast" id="toast"></div>
+
+<!-- LA PAUSE. La flèche du HUD ramenait au titre sans prévenir : un doigt qui
+     dérape coûtait l'étage. Tout ce qui fait quitter est maintenant ici. -->
+<div class="pause" id="menu-pause" hidden>
+  <div class="panneau">
+    <small id="pause-no"></small>
+    <strong id="pause-nom"></strong>
+    <button type="button" class="btn" id="pause-reprendre">Reprendre</button>
+    <button type="button" class="btn btn-secondaire" id="pause-refaire">Recommencer l’étage</button>
+    <button type="button" class="btn btn-secondaire" id="pause-quitter">Retour au menu</button>
+  </div>
+</div>
 
 <!-- LA VERSION, EN JEU. Elle était sur l'écran-titre seulement, et on ne la
      voyait donc jamais au moment où on se demande si le cache a lâché : on
@@ -91,36 +120,43 @@
      qui, lui, reste réservé à l'ouverture et la fermeture du menu entier. -->
 <div class="titre" id="titre">
 
-  <div class="vue" id="vue-accueil">
-    <em>Les Dessous</em>
-    <strong>Lux &amp; Paranoïa</strong>
-    <p>Falot est la plus petite lampe d'ici. Il ne se souvient pas de qui il
-       éclairait — seulement que quelqu'un, quelque part, avait moins peur grâce
-       à lui.</p>
-    <button type="button" class="btn" id="bouton-histoire">Histoire</button>
-    <button type="button" class="btn btn-secondaire" id="bouton-infini">Niveau infini</button>
-    <button type="button" class="lien" id="titre-plus-haut" hidden>Passer le prologue — reprendre à l'étage 2</button>
-    <!-- Raccourci d'essai : la dernière salle sans traverser les onze étages. -->
-    <button type="button" class="lien" id="titre-fin">Voir la fin — raccourci d'essai</button>
-    <!-- Rangée basse, discrète : ce n'est pas un choix qu'on fait en jouant,
-         c'est un ménage qu'on fait une fois de temps en temps. -->
-    <button type="button" class="lien discret" id="titre-effacer">Effacer la progression sauvegardée</button>
+  <div class="vue vue-accueil" id="vue-accueil">
+    <h1 class="logo" aria-label="Lux et Paranoïa">
+      <span class="logo-lux">Lux</span>
+      <span class="logo-et">&amp;</span>
+      <span class="logo-para">Paranoïa</span>
+    </h1>
+    <div class="bas-accueil">
+      <p>Falot est la plus petite lampe d’ici. Quelqu’un, quelque part, avait
+         moins peur grâce à lui.</p>
+      <button type="button" class="btn" id="bouton-histoire">
+        <b>Histoire</b><small id="histoire-ou"></small>
+      </button>
+      <button type="button" class="btn btn-secondaire" id="bouton-infini">Le Puits sans fin</button>
+      <!-- Rangée basse, discrète : les deux raccourcis d'essai, et un ménage
+           qu'on fait une fois de temps en temps. -->
+      <div class="liens">
+        <button type="button" class="lien" id="titre-plus-haut" hidden>Passer le prologue</button>
+        <button type="button" class="lien" id="titre-fin">Voir la fin</button>
+        <button type="button" class="lien discret" id="titre-effacer">Effacer la progression</button>
+      </div>
+    </div>
   </div>
 
   <!-- L'HISTOIRE : douze étages, un « Continuer » au-dessus, et le détail
        d'un étage déjà fait quand on clique dessus (voir `#panneau-stats`). -->
   <div class="vue" id="vue-histoire" hidden>
-    <button type="button" class="back retour-vue" id="histoire-retour" aria-label="Retour">←</button>
+    <button type="button" class="touche retour-vue" id="histoire-retour" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
     <strong class="titre-vue">Histoire</strong>
     <button type="button" class="continuer" id="histoire-continuer" hidden></button>
-    <div class="etages" id="etages"></div>
+    <div class="etages chemin" id="etages"></div>
     <div class="panneau-stats" id="histoire-stats" hidden></div>
   </div>
 
   <!-- LE PUITS SANS FIN : même principe, mais la liste n'a que les étages
        déjà joués — une grille de douze n'aurait aucun sens sur l'infini. -->
   <div class="vue" id="vue-infini" hidden>
-    <button type="button" class="back retour-vue" id="infini-retour" aria-label="Retour">←</button>
+    <button type="button" class="touche retour-vue" id="infini-retour" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
     <strong class="titre-vue">Le Puits sans fin</strong>
     <button type="button" class="continuer" id="infini-continuer"></button>
     <p class="etages-vide" id="infini-vide" hidden>Rien d'encore joué ici : « Continuer » ouvre le premier.</p>

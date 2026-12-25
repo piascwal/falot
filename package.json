@@ -19,6 +19,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@vitest/coverage-v8": "^3.2.4",
     "fast-check": "^4.3.0",
     "typescript": "^5.9.3",

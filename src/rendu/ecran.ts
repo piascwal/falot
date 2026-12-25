@@ -103,6 +103,8 @@ export interface Ecran {
   H: number;
   DPR: number;
   cam: Point;
+  /** L'avance que le cadre a prise sur Falot (voir `cadrer`). */
+  avance?: Point;
   palier: number;
   /** Les derniers écarts entre images, pour décider de baisser la finesse. */
   fenetre: number[];
@@ -299,8 +301,24 @@ export function cadrer(
   dt = 1 / 60,
 ): void {
   const { joueur, zone } = partie;
-  const cx = clamp(joueur.x - ecran.W / 2, 0, Math.max(0, zone.largeur - ecran.W));
-  const cy = clamp(joueur.y - ecran.H / 2, 0, Math.max(0, zone.hauteur - ecran.H));
+  // ELLE REGARDE OÙ IL VA. En courant, le cadre prend un peu d'avance sur lui :
+  // on voit venir. L'avance s'installe lentement et se retire de même — un
+  // cadre qui répond au doigt donne le mal de mer.
+  ecran.avance ??= { x: 0, y: 0 };
+  const lent = immediat ? 1 : 1 - (1 - 0.035) ** (dt * 60);
+  const vise = immediat ? 0 : 0.2;
+  ecran.avance.x += (clamp(joueur.vx * vise, -56, 56) - ecran.avance.x) * lent;
+  ecran.avance.y += (clamp(joueur.vy * vise, -56, 56) - ecran.avance.y) * lent;
+  const cx = clamp(
+    joueur.x + ecran.avance.x - ecran.W / 2,
+    0,
+    Math.max(0, zone.largeur - ecran.W),
+  );
+  const cy = clamp(
+    joueur.y + ecran.avance.y - ecran.H / 2,
+    0,
+    Math.max(0, zone.hauteur - ecran.H),
+  );
   if (immediat) {
     ecran.cam.x = cx;
     ecran.cam.y = cy;

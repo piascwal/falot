@@ -13,10 +13,12 @@
  */
 
 import { chargerZone } from '../coeur/monde/chargement.js';
-import { DERNIER_ETAGE } from '../coeur/monde/paliers.js';
+import { DERNIER_ETAGE, palier } from '../coeur/monde/paliers.js';
 import { lancerLaFin } from '../coeur/regles/fin.js';
 import { lancerLaChute } from '../coeur/regles/seuil.js';
 import type { Partie } from '../coeur/types.js';
+import { monterLaVue, reposerLAccueil } from '../rendu/accueil.js';
+import { rouvrirLIris } from '../rendu/effets.js';
 import {
   lireProgression,
   oublierLaProgression,
@@ -51,9 +53,19 @@ export function retenirPrologue(): void {
   }
 }
 
+/** Ouvre ou ferme le menu. La classe sur `body` dit à tout le reste — la boucle,
+ *  le HUD — que c'est l'accueil qu'on regarde, et pas l'étage. */
+function ouvrirMenu(oui: boolean): void {
+  const titre = el('titre');
+  if (oui && !titre.classList.contains('on')) reposerLAccueil();
+  titre.classList.toggle('on', oui);
+  document.body.classList.toggle('au-menu', oui);
+  if (!oui) rouvrirLIris();
+}
+
 /** Descend à un étage : referme l'écran-titre, et joue l'ouverture si c'est le premier. */
 export function descendre(partie: Partie, etage: number): void {
-  el('titre').classList.remove('on');
+  ouvrirMenu(false);
   chargerZone(partie, etage);
   if (etage > 1) {
     partie.gele = false;
@@ -111,7 +123,7 @@ function ouvrir(partie: Partie): void {
 declare const __BATI__: string | undefined;
 
 export function voirLaFin(partie: Partie): void {
-  el('titre').classList.remove('on');
+  ouvrirMenu(false);
   chargerZone(partie, DERNIER_ETAGE);
   partie.gele = false;
   partie.eclosion = 1;
@@ -133,6 +145,19 @@ function montrerVue(nom: NomVue): void {
   el('vue-histoire').hidden = nom !== 'histoire';
   el('vue-infini').hidden = nom !== 'infini';
   el('titre').scrollTop = 0;
+  // la caméra monte dans le puits pour aller choisir un étage
+  monterLaVue(nom === 'accueil' ? 0 : nom === 'histoire' ? 0.85 : 1.25);
+  if (nom === 'accueil') direOuOnEnEst();
+}
+
+/** Sous « Histoire » : l'étage où l'on reprend. */
+function direOuOnEnEst(): void {
+  const progres = lireProgression();
+  const n = dernierDebloque(progres);
+  el('histoire-ou').textContent =
+    progres.atteint > DERNIER_ETAGE
+      ? 'Tous les étages sont ouverts'
+      : `${n > 1 ? 'Reprendre' : 'Commencer'} · ${palier(n)?.nom ?? ''}`;
 }
 
 /** Le plus haut étage débloqué dans l'HISTOIRE : jamais avant 1, jamais après
@@ -234,7 +259,8 @@ function ouvrirPanneau(
   panneau.hidden = false;
 
   const titre = document.createElement('h3');
-  titre.textContent = `Étage ${n}`;
+  const nomEtage = palier(n)?.nom;
+  titre.textContent = nomEtage ? `Étage ${n} · ${nomEtage}` : `Étage ${n}`;
   panneau.appendChild(titre);
 
   panneau.appendChild(
@@ -275,8 +301,60 @@ function ouvrirPanneau(
   rejouer.textContent = 'Rejouer';
   rejouer.addEventListener('click', () => descendre(partie, n));
   panneau.appendChild(rejouer);
+}
 
-  panneau.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+/** Le chemin des étages : trois par rang, et un rang sur deux à l'envers. */
+const COLONNES = 3;
+const PAS_X = 104;
+const PAS_Y = 104;
+
+/** Colonne et rang du n-ième étage, le premier en bas à gauche : on MONTE. */
+function placeSurLeChemin(i: number): [number, number] {
+  const rang = Math.floor(i / COLONNES);
+  const col = i % COLONNES;
+  return [rang % 2 ? COLONNES - 1 - col : col, rang];
+}
+
+/**
+ * LE FIL QUI RELIE LES ÉTAGES : celui que Falot laisse derrière lui en jouant.
+ * Allumé jusqu'où l'on est monté, à peine visible au-dessus.
+ */
+function tracerLeFil(combien: number, courant: number): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const rangs = Math.ceil(combien / COLONNES);
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'fil');
+  svg.setAttribute('viewBox', `0 0 ${COLONNES * PAS_X} ${rangs * PAS_Y}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const point = (i: number): [number, number] => {
+    const [c, r] = placeSurLeChemin(i);
+    return [(c + 0.5) * PAS_X, (rangs - 1 - r) * PAS_Y + 36];
+  };
+  const chemin = (jusqua: number): string => {
+    let d = '';
+    for (let i = 0; i < jusqua; i++) {
+      const [x, y] = point(i);
+      if (i === 0) d += `M${x} ${y}`;
+      else if (i % COLONNES === 0) {
+        // d'un rang à l'autre, le fil fait un ventre vers l'extérieur
+        const [px, py] = point(i - 1);
+        const v = px > (COLONNES * PAS_X) / 2 ? 40 : -40;
+        d += `C${px + v} ${py - 26} ${x + v} ${y + 26} ${x} ${y}`;
+      } else d += `L${x} ${y}`;
+    }
+    return d;
+  };
+  for (const [classe, n] of [
+    ['fil-noir', combien],
+    ['fil-clair', Math.min(combien, courant)],
+  ] as const) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', classe);
+    p.setAttribute('d', chemin(n));
+    p.setAttribute('pathLength', '1');
+    svg.appendChild(p);
+  }
+  return svg;
 }
 
 /**
@@ -298,10 +376,29 @@ function construireGrille(
   grille.innerHTML = '';
   panneau.hidden = true;
   panneau.innerHTML = '';
-  for (const n of etages) {
+  const chemin = grille.classList.contains('chemin');
+  const courant = etages.filter((n) => !verrouille(n)).at(-1);
+  if (chemin) grille.appendChild(tracerLeFil(etages.length, courant ?? 1));
+  for (const [i, n] of etages.entries()) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = String(n);
+    b.style.setProperty('--rang', String(i));
+    const rond = document.createElement('span');
+    rond.className = 'rond-etage';
+    const no = document.createElement('b');
+    no.textContent = String(n);
+    rond.appendChild(no);
+    b.appendChild(rond);
+    if (chemin) {
+      const [col, rang] = placeSurLeChemin(i);
+      b.style.gridColumn = String(col + 1);
+      b.style.gridRow = String(Math.ceil(etages.length / COLONNES) - rang);
+      const nom = document.createElement('small');
+      // un étage jamais atteint garde son nom : on le découvre en y arrivant
+      nom.textContent = verrouille(n) ? '· · ·' : (palier(n)?.nom ?? '');
+      b.appendChild(nom);
+      if (n === courant && !progres.etages[n]) b.classList.add('courant');
+    }
     const bloque = verrouille(n);
     b.disabled = bloque;
     const trace = bloque ? undefined : progres.etages[n];
@@ -309,7 +406,7 @@ function construireGrille(
       b.classList.add('fait');
       const brillant = parfait(trace);
       if (brillant) b.classList.add('parfait');
-      b.appendChild(construireEtoiles(etoilesDe(trace), brillant));
+      rond.appendChild(construireEtoiles(etoilesDe(trace), brillant));
       b.title = `${Math.round(trace.lumiere * 100)} % éclairé, ${trace.lumieres}/${trace.lumieresTotal} lumières, pris ${trace.morts} fois — note ${Math.round(noteDe(trace) * 100)}/100`;
       b.addEventListener('click', () =>
         ouvrirPanneau(partie, n, trace, b, grille, panneau),
@@ -337,7 +434,7 @@ function ouvrirHistoire(partie: Partie): void {
     poserContinuer(
       continuer,
       commence ? 'Continuer' : 'Commencer l’aventure',
-      commence ? `Étage ${prochain}` : 'Le réveil',
+      `Étage ${prochain} · ${palier(prochain)?.nom ?? ''}`,
       prochain,
       partie,
     );
@@ -423,25 +520,14 @@ function brancherEffacement(partie: Partie): void {
 let branche = false;
 
 /**
- * REVENIR À L'ÉCRAN-TITRE, qui est le hub du jeu.
- *
- * La flèche en haut à gauche renvoyait au hub du SITE, c'est-à-dire hors du
- * jeu : on quittait la page pour revenir choisir un étage. Elle ramène
- * maintenant là où l'on choisit un étage, sans quitter quoi que ce soit — et
+ * L'écran-titre, et ses boutons. On y revient aussi en quittant un étage, et
  * toujours sur l'ACCUEIL : revenir en cours de partie ne doit pas rouvrir la
- * grille précise qu'on avait laissée trois étages plus tôt.
+ * grille qu'on avait laissée trois étages plus tôt.
  */
-export function retourAuTitre(partie: Partie): void {
-  partie.gele = true;
-  partie.fin = null;
-  el('titre').classList.add('on');
-  montrerVue('accueil');
-}
-
-/** L'écran-titre, et ses boutons. */
 export function poserLEcranTitre(partie: Partie): void {
   partie.gele = true;
-  el('titre').classList.add('on');
+  partie.fin = null;
+  ouvrirMenu(true);
   montrerVue('accueil');
   if (branche) return;
   branche = true;
@@ -471,4 +557,60 @@ export function poserLEcranTitre(partie: Partie): void {
   const bati = typeof __BATI__ === 'string' ? `version ${__BATI__}` : '';
   el('bati').textContent = bati;
   el('bati-jeu').textContent = bati;
+}
+
+// ---------------------------------------------------------------------------
+// LA PAUSE
+// ---------------------------------------------------------------------------
+
+/**
+ * La pause : elle gèle la partie, et rend exactement l'état d'avant. Elle ne
+ * s'ouvre ni sur le menu ni pendant une scène — le bilan, la cage et la fin
+ * n'ont rien à mettre en pause, on y perdrait sa place.
+ */
+export function brancherPause(partie: Partie): void {
+  const menu = el('menu-pause');
+  const ouvrir = () => {
+    const occupe =
+      partie.gele ||
+      partie.bilan ||
+      partie.puits ||
+      partie.fin ||
+      partie.vidange ||
+      partie.envol ||
+      partie.chute;
+    if (occupe || !menu.hidden) return;
+    partie.gele = true;
+    partie.entrees.manche.actif = false;
+    partie.entrees.manche.force = 0;
+    partie.entrees.manche.id = null;
+    el('pause-no').textContent = `Étage ${partie.zone.numero}`;
+    el('pause-nom').textContent = partie.zone.nom || 'Le Puits sans fin';
+    menu.hidden = false;
+  };
+  const fermer = () => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    partie.gele = false;
+  };
+  el('pause').addEventListener('click', ouvrir);
+  el('pause-reprendre').addEventListener('click', fermer);
+  el('pause-refaire').addEventListener('click', () => {
+    fermer();
+    rouvrirLIris();
+    descendre(partie, partie.zone.numero);
+  });
+  el('pause-quitter').addEventListener('click', () => {
+    fermer();
+    poserLEcranTitre(partie);
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'p') return;
+    if (menu.hidden) ouvrir();
+    else fermer();
+  });
+  // L'écran s'éteint, on répond à un message : un Guet n'a pas à en profiter.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) ouvrir();
+  });
 }

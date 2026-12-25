@@ -1,6 +1,6 @@
 /**
  * L'interface du haut : la zone, les pastilles de lumières, la jauge de confiance,
- * le bandeau, et le bouton pierre.
+ * le bandeau, le carton d'étage, et le bouton pierre.
  *
  * Elle ne fait que REFLÉTER la partie, une fois par image. Aucune règle du jeu
  * ne vit ici, et le cœur n'appelle jamais le DOM : quand une animation doit
@@ -8,7 +8,6 @@
  * compteur dans `partie.signaux` et c'est ce fichier qui le voit changer.
  */
 
-import { rgba } from '../coeur/couleurs.js';
 import { BONUS, FORMES } from '../coeur/formes.js';
 import { clamp } from '../coeur/geometrie.js';
 import { forme, rangPierre } from '../coeur/lectures.js';
@@ -103,7 +102,9 @@ export function creerHud(): Hud {
     return i;
   });
   const elBarre = el('barre');
-  const elBarreBoite = document.querySelector<HTMLElement>('.barre');
+  const elBarreBoite = el('barre-boite');
+  const elMedaille = el('medaille');
+  const elCarton = el('carton');
   const elJauge = el('jauge');
   const elLumieres = el('lumieres');
   const elToast = el('toast');
@@ -121,7 +122,6 @@ export function creerHud(): Hud {
   const vu = {
     niveau: -1,
     barre: -1,
-    couleur: '',
     zone: -1,
     bonus: '',
     bonusJauge: -1,
@@ -133,6 +133,7 @@ export function creerHud(): Hud {
     recharge: -1,
     souffle: -1,
     bandeau: '',
+    carton: null as Partie['zone'] | null,
   };
 
   return {
@@ -161,19 +162,14 @@ export function creerHud(): Hud {
         for (let i = 0; i < rangs.length; i++) {
           const pleine = i <= joueur.niveau;
           rangs[i].classList.toggle('pleine', pleine);
-          rangs[i].style.boxShadow = pleine
-            ? `0 0 ${4 + i * 2.5}px rgba(143,208,255,${0.5 + i * 0.12})`
-            : 'none';
         }
+        // la flamme grossit d'un cran par palier : c'est lui, en plus fort
+        elMedaille.style.setProperty('--force', String(joueur.niveau / 4));
       }
       glisser(elBarre, clamp((joueur.eclat - bas) / (haut - bas), 0, 1), vu, 'barre');
-      if (vu.couleur !== f.couleur) {
-        vu.couleur = f.couleur;
-        elBarre.style.background = f.couleur;
-      }
       if (vu.zone !== zone.numero) {
         vu.zone = zone.numero;
-        elZone.textContent = `ZONE ${zone.numero}`;
+        elZone.textContent = String(zone.numero);
       }
 
       // Pendant la montée, il n'y a rien à lancer ni à souffler, et la jauge
@@ -181,7 +177,10 @@ export function creerHud(): Hud {
       // vide, il ne reste que la cage. C'est le contraire exact de l'ancienne
       // modale — on ne montre pas un bilan, on monte.
       const enMontee =
-        partie.puits !== null || partie.fin !== null || partie.bilan !== null;
+        document.body.classList.contains('au-menu') ||
+        partie.puits !== null ||
+        partie.fin !== null ||
+        partie.bilan !== null;
       if (vu.enMontee !== enMontee) {
         vu.enMontee = enMontee;
         elActions.hidden = enMontee;
@@ -189,8 +188,20 @@ export function creerHud(): Hud {
         // Le bandeau vit hors du HUD : sans cette ligne, la phrase de l'étage
         // qu'on vient de quitter se posait en travers du récit de la montée.
         elToast.hidden = enMontee;
+        if (enMontee) elCarton.classList.remove('on');
       }
       if (enMontee) return;
+
+      // LE CARTON : le nom de l'étage, en grand, une fois. Il attend que Falot
+      // soit arrivé — au prologue, sa chute est la seule chose à regarder.
+      if (vu.carton !== zone && !partie.chute && !partie.gele) {
+        vu.carton = zone;
+        // en haut de l'étage, la caméra bute et Falot serait sous son titre
+        elCarton.classList.toggle('bas', joueur.y < window.innerHeight * 0.4);
+        el('carton-no').textContent = `Étage ${zone.numero}`;
+        el('carton-nom').textContent = zone.nom || 'Le Puits sans fin';
+        rejouer(elCarton, 'on');
+      }
 
       // Le souffle n'existe que depuis que Falot s'en est souvenu. Un bouton
       // grisé aurait promis quelque chose sans le donner : il n'est pas là.
@@ -215,11 +226,15 @@ export function creerHud(): Hud {
       // --- les pastilles de lumières : on ne les reconstruit que si le compte bouge ---
       const etat = `${zone.sortie.lumieres}/${zone.requis}`;
       if (elLumieres.dataset.etat !== etat) {
+        const avant = Number.parseInt(elLumieres.dataset.etat ?? '0', 10) || 0;
         elLumieres.dataset.etat = etat;
         elLumieres.innerHTML = '';
+        elLumieres.classList.toggle('complet', zone.sortie.lumieres >= zone.requis);
         for (let i = 0; i < zone.requis; i++) {
           const pastille = document.createElement('i');
           if (i < zone.sortie.lumieres) pastille.className = 'pleine';
+          // celle qui vient d'entrer éclate, les autres sont déjà là
+          if (i < zone.sortie.lumieres && i >= avant) pastille.classList.add('neuve');
           elLumieres.appendChild(pastille);
         }
       }
@@ -248,6 +263,7 @@ export function creerHud(): Hud {
         vu.pierres = joueur.pierres;
         elPierre.disabled = joueur.pierres <= 0;
         elPierreN.textContent = String(joueur.pierres);
+        rejouer(elPierreN, 'bat');
       }
       if (vu.recharge !== recharge) {
         vu.recharge = recharge;
@@ -266,9 +282,8 @@ export function creerHud(): Hud {
       // --- les signaux : des animations, jamais des décisions ---
       if (vu.forme !== partie.signaux.forme) {
         vu.forme = partie.signaux.forme;
-        elPierre.style.color = f.couleur;
-        elPierre.style.borderColor = rgba(f.couleur, 0.75);
-        elPierre.style.setProperty('--aura', `${6 + joueur.niveau * 5}px`);
+        elPierre.style.setProperty('--teinte', f.couleur);
+        elPierre.style.setProperty('--aura', `${joueur.niveau * 6}px`);
       }
       if (vu.pierre !== partie.signaux.pierre) {
         vu.pierre = partie.signaux.pierre;
@@ -276,7 +291,7 @@ export function creerHud(): Hud {
       }
       if (vu.jauge !== partie.signaux.jauge) {
         vu.jauge = partie.signaux.jauge;
-        if (elBarreBoite) rejouer(elBarreBoite, 'pulse');
+        rejouer(elBarreBoite, 'pulse');
         rejouer(elJauge, 'pulse');
       }
     },

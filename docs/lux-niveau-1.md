@@ -2477,3 +2477,23 @@ elles ne s'ouvrent plus qu'aux trois quarts de la montée, quand le dehors
 approche.
 
 179 tests verts, `npm run build` sans erreur.
+
+## La refonte visuelle : hauteur, accueil, et des gens d'aujourd'hui
+
+**Les murs ont une hauteur.** `parois.ts` dresse leurs faces en fuyant depuis
+Falot : on voit la pierre du côté où l'on se tient, et la lumière s'arrête à la
+crête. Le lierre retombe sur les faces.
+
+**L'accueil se joue sur la toile** (`accueil.ts`), et le HUD, la pause, le choix
+des étages et le bilan partagent la même pierre et les mêmes deux polices.
+
+**Les quatre scènes de la fin ne sont plus une planche découpée.** `quatre.ts`
+les trace en code, en deux nuanciers (éteint, allumé), avec des gens qui
+respirent et clignent. `outils/fin-scenes.mjs` et sa planche ont disparu, les
+sections plus haut qui en parlent sont de l'histoire. La ville de l'errance est
+dans `ville.ts`, et on y voit enfin QUI occupe les trois lumières qu'il tente.
+
+**Ce que ça coûte**, mesuré sans carte graphique (médiane entre deux images) :
+17 ms avant, 18 à 20 ms après selon l'écran. Les quatre scènes sont refaites à
+tour de rôle, et le fond de l'accueil est cuit. Un vrai téléphone reste à
+mesurer, avec `?diag`.

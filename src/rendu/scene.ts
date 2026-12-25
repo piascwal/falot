@@ -13,7 +13,7 @@
  * jeu.
  */
 
-import { rgba } from '../coeur/couleurs.js';
+import { assombrir, eclaircir, rgba } from '../coeur/couleurs.js';
 import { CASE, D, PORTEE_OEIL, PORTEE_VUE } from '../coeur/dimensions.js';
 import { BONUS, COULEURS, DUREE_CALME, EMOTIONS, RALLUME } from '../coeur/formes.js';
 import { clamp, TAU } from '../coeur/geometrie.js';
@@ -31,20 +31,31 @@ import { decouper } from '../coeur/texte.js';
 import type { Partie, Perso } from '../coeur/types.js';
 import { dessinerBilan } from './bilan.js';
 import { CALQUES, type Ecran, QLUM } from './ecran.js';
+import {
+  dessinerFoulees,
+  dessinerIris,
+  dessinerPoussiere,
+  dessinerSeuil,
+  eveil,
+  secouer,
+} from './effets.js';
 import { dessinerFin } from './fin.js';
 import { dessinerFantomeManche, dessinerManche, dessinerVisee } from './gestes.js';
+import { poserEtincelle, poserHalo } from './lueurs.js';
 import {
   percerCone,
   percerDisque,
   percerRond,
   portéesCone,
   portéesRond,
+  RAYONS,
   RAYONS_FOND,
   raccourcir,
   rayonsSource,
   tracerCone,
   tracerRond,
 } from './lumiere.js';
+import { rebondir } from './mouvement.js';
 import {
   effacer,
   fermerLesCalques,
@@ -54,7 +65,7 @@ import {
 } from './obscurite.js';
 import { dessinerPuits } from './puits.js';
 import { dessinerSol } from './sol.js';
-import { flecheVers, texteCerne } from './texte.js';
+import { flecheVers, RECIT, TITRAGE, texteCerne } from './texte.js';
 import { dessinerTorche } from './torches.js';
 import { PIERRE, tuiles } from './tuiles.js';
 import { dessinerVidange } from './vidange.js';
@@ -70,7 +81,16 @@ function preparerRayons(
   const { joueur, zone } = partie;
   const { cam, W, H } = ecran;
   if (portee)
-    joueur.rayons = portéesCone(zone, joueur.x, joueur.y, joueur.regard, portee, cone);
+    joueur.rayons = portéesCone(
+      zone,
+      joueur.x,
+      joueur.y,
+      joueur.regard,
+      portee,
+      cone,
+      RAYONS,
+      true,
+    );
   for (const p of eclaires) {
     p.rayonsRelais = portéesCone(
       zone,
@@ -100,17 +120,55 @@ function preparerRayons(
   }
 }
 
+/**
+ * UNE LUEUR SPÉCIALE : un cristal taillé qui tourne sur lui-même. La rotation
+ * est une largeur qui suit un cosinus ; ses deux faces échangent leur clarté au
+ * passage, et on y croit.
+ */
+function dessinerGemme(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  couleur: string,
+  t: number,
+): void {
+  poserHalo(ctx, x, y, 25 + Math.sin(t * 3) * 3, couleur, 0.75);
+  const c = Math.cos(t * 1.9);
+  const l = 7 * (0.45 + 0.55 * Math.abs(c));
+  const h = 9.5;
+  const pan = (cote: number, clair: number) => {
+    ctx.fillStyle = clair > 0 ? eclaircir(couleur, clair) : assombrir(couleur, -clair);
+    ctx.beginPath();
+    ctx.moveTo(x, y - h);
+    ctx.lineTo(x + cote * l, y - h * 0.18);
+    ctx.lineTo(x, y + h);
+    ctx.fill();
+  };
+  pan(-1, c > 0 ? 0.55 : -0.22);
+  pan(1, c > 0 ? -0.22 : 0.55);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - h);
+  ctx.lineTo(x + l, y - h * 0.18);
+  ctx.lineTo(x, y + h * 0.06);
+  ctx.lineTo(x - l, y - h * 0.18);
+  ctx.fill();
+}
+
 export function dessiner(ecran: Ecran, partie: Partie, temps: number): void {
   // Ce qui passe par-dessus la nuit se dessine sur ses propres calques (voir
   // `ecran.ts`) : `ecran.ctx` y est redirigé en cours de route, et rendu au
   // jeu ici quoi qu'il arrive.
   const principal = ecran.ctx;
   ouvrirLesCalques();
+  const remettre = secouer(ecran, partie, temps);
   try {
     dessinerTout(ecran, partie, temps);
+    dessinerIris(ecran, partie, temps);
   } finally {
     ecran.ctx = principal;
     fermerLesCalques(ecran);
+    remettre();
   }
 }
 
@@ -193,97 +251,50 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
     ctx.fill();
   }
 
-  // --- sortie ---
-  // Un anneau qui se REMPLIT, plus une encoche par lumière demandée : on doit
-  // pouvoir lire « il m'en manque une » d'un seul coup d'œil, sans compter.
-  // La phrase passagère d'une livraison ne suffisait pas, elle s'efface.
+  // --- le Seuil ---
   const ouverte = zone.sortie.lumieres >= zone.requis;
-  const part = clamp(zone.sortie.lumieres / zone.requis, 0, 1);
-  const pulse = 1 + Math.sin(temps * 3) * 0.07;
-  const R = zone.sortie.r * pulse;
-  ctx.save();
-  ctx.translate(zone.sortie.x - cam.x, zone.sortie.y - cam.y);
-  // le cercle vide, puis la part déjà chargée, en partant du haut
-  ctx.strokeStyle = 'rgba(255,233,168,0.18)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, R, 0, TAU);
-  ctx.stroke();
-  if (part > 0) {
-    ctx.strokeStyle = ouverte ? '#ffe9a8' : 'rgba(255,233,168,0.85)';
-    ctx.lineWidth = ouverte ? 4.5 : 3.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + TAU * part);
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-  }
-  // les encoches : une par lumière demandée, pour compter sans lire
-  ctx.strokeStyle = 'rgba(8,8,14,0.85)';
-  ctx.lineWidth = 2.5;
-  for (let i = 0; i < zone.requis; i++) {
-    const a = -Math.PI / 2 + (i / zone.requis) * TAU;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5));
-    ctx.lineTo(Math.cos(a) * (R + 5), Math.sin(a) * (R + 5));
-    ctx.stroke();
-  }
-  ctx.fillStyle = ouverte
-    ? 'rgba(255,233,168,0.34)'
-    : `rgba(255,233,168,${0.05 + part * 0.16})`;
-  ctx.beginPath();
-  ctx.arc(0, 0, zone.sortie.r * 0.5, 0, TAU);
-  ctx.fill();
-  // Le compte, écrit SUR le portail. L'anneau dit déjà « il en manque », mais
-  // il ne dit pas de quoi : on peut rester devant sans comprendre qu'on le
-  // charge avec des lumières. Deux chiffres suffisent à nommer la règle.
-  ctx.textAlign = 'center';
-  ctx.font = '700 15px system-ui, sans-serif';
-  texteCerne(
-    ecran,
-    ouverte ? 'ENTRE' : `${zone.sortie.lumieres} / ${zone.requis}`,
-    0,
-    -R - 12,
-    ouverte ? '#ffe9a8' : 'rgba(255,233,168,0.82)',
-  );
+  dessinerSeuil(ecran, partie, temps);
+  // Le compte, écrit AU-DESSUS. Les niches disent déjà « il en manque », mais
+  // pas de quoi : on peut rester devant sans comprendre qu'on le charge avec
+  // des lumières. Deux chiffres suffisent à nommer la règle.
   if (!ouverte) {
-    ctx.font = '600 9px system-ui, sans-serif';
-    texteCerne(ecran, 'LUMIÈRES', 0, -R - 25, 'rgba(255,233,168,0.42)', 2.5);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = `800 15px ${TITRAGE}`;
+    texteCerne(
+      ecran,
+      `${zone.sortie.lumieres} / ${zone.requis}`,
+      zone.sortie.x - cam.x,
+      zone.sortie.y - cam.y - zone.sortie.r * 1.3 - 12,
+      'rgba(255,233,168,0.9)',
+    );
+    ctx.restore();
   }
-  ctx.restore();
 
   // --- lueurs ---
+  // Elles flottent au-dessus de leur ombre, et un éclat les traverse de temps
+  // en temps : c'est ce qui dit « ramasse-moi » sans rien écrire.
   for (const l of zone.lueurs) {
     if (l.prise) continue;
+    const lx = l.x - cam.x;
+    if (lx < -40 || lx > W + 40 || l.y < cam.y - 40 || l.y > cam.y + H + 40) continue;
     const b = BONUS[l.type];
-    const s = 1 + Math.sin(temps * 4 + l.phase) * 0.18;
-    const g = ctx.createRadialGradient(
-      l.x - cam.x,
-      l.y - cam.y,
-      0,
-      l.x - cam.x,
-      l.y - cam.y,
-      13 * s,
-    );
-    g.addColorStop(0, rgba(b.couleur, 0.95));
-    g.addColorStop(1, rgba(b.couleur, 0));
-    ctx.fillStyle = g;
+    const vol = Math.sin(temps * 2.4 + l.phase);
+    const ly = l.y - cam.y - 3 - vol * 3.5;
+    ctx.fillStyle = `rgba(0,0,0,${0.34 - vol * 0.07})`;
     ctx.beginPath();
-    ctx.arc(l.x - cam.x, l.y - cam.y, 13 * s, 0, TAU);
+    ctx.ellipse(lx, l.y - cam.y + 11, 6 - vol, 2.2, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = b.couleur;
-    ctx.beginPath();
-    if (l.type === 'eclat') ctx.arc(l.x - cam.x, l.y - cam.y, 4.5 * s, 0, TAU);
-    else {
-      // les spéciales sont des losanges
-      const k = 6.5 * s;
-      ctx.moveTo(l.x - cam.x, l.y - cam.y - k);
-      ctx.lineTo(l.x - cam.x + k, l.y - cam.y);
-      ctx.lineTo(l.x - cam.x, l.y - cam.y + k);
-      ctx.lineTo(l.x - cam.x - k, l.y - cam.y);
-    }
-    ctx.fill();
+    if (l.type === 'eclat') {
+      poserHalo(ctx, lx, ly, 17, b.couleur, 0.7);
+      poserEtincelle(ctx, lx, ly, 5.6 + vol * 0.4, b.couleur);
+      // une miette qui lui tourne autour
+      const o = temps * 2.6 + l.phase;
+      poserHalo(ctx, lx + Math.cos(o) * 9, ly + Math.sin(o) * 3.6, 3.4, b.couleur, 0.9);
+    } else dessinerGemme(ctx, lx, ly, b.couleur, temps + l.phase);
   }
+
+  dessinerFoulees(ecran, partie, temps);
 
   // --- bonhommes, coléreux au-dessus ---
   const ordre = [...zone.persos]
@@ -343,25 +354,31 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
   }
 
   // --- ce qu'un Guet a entendu, ou cru voir ---
-  // Un point d'interrogation au-dessus de la tête. Sans ça on lance une pierre
-  // et on ne sait jamais si elle a servi — et surtout, on ne sait pas qu'on
-  // vient d'être remarqué. Il s'affiche pour les deux : le bruit d'une pierre,
-  // et l'alerte quand une lumière s'est attardée.
+  // Un signe qui SAUTE au-dessus de la tête : « ? » quand il cherche, « ! »
+  // quand il tient quelque chose. Sans ça on lance une pierre et on ne sait
+  // jamais si elle a servi — et surtout, on ne sait pas qu'on vient d'être
+  // remarqué.
   for (const p of zone.persos) {
     if (p.emotion !== EMOTIONS.COLERE || p.livre) continue;
-    if (p.curieuxT <= 0 && p.alerte <= 0) continue;
-    const k = clamp(Math.max(p.curieuxT / 4.5, p.alerte / 2.2), 0, 1);
+    const sur = p.charge > 0.04;
+    const t = eveil(p, p.curieuxT > 0 || p.alerte > 0 || sur, temps);
+    if (t <= 0) continue;
+    const e = rebondir(t / 0.3);
     ctx.save();
+    ctx.translate(p.x - cam.x, p.y - cam.y - D.taille * 1.35);
+    ctx.scale(e, e);
+    ctx.rotate(sur ? Math.sin(temps * 38) * 0.07 : Math.sin(temps * 3) * 0.1);
+    ctx.fillStyle = sur ? '#ff6a58' : '#ffd684';
+    ctx.beginPath();
+    ctx.roundRect(-9, -12, 18, 20, 7);
+    ctx.moveTo(-4, 7);
+    ctx.lineTo(0, 13);
+    ctx.lineTo(4, 7);
+    ctx.fill();
+    ctx.fillStyle = '#1a0f14';
     ctx.textAlign = 'center';
-    ctx.font = '700 23px Georgia, serif';
-    texteCerne(
-      ecran,
-      '?',
-      p.x - cam.x,
-      p.y - cam.y - D.taille * 1.5 + Math.sin(temps * 6) * 3,
-      `rgba(255,214,132,${0.45 + k * 0.5})`,
-      3.5,
-    );
+    ctx.font = `900 15px ${TITRAGE}`;
+    ctx.fillText(sur ? '!' : '?', 0, 3.5);
     ctx.restore();
   }
 
@@ -514,26 +531,45 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
     ctx.restore();
   }
 
-  // --- ondes de choc ---
+  // --- ondes de choc : l'anneau s'affine en s'ouvrant, et traîne un écho ---
   for (const o of partie.ondes) {
-    ctx.strokeStyle = rgba(o.couleur, clamp(1 - o.r / o.max, 0, 1) * 0.6);
-    ctx.lineWidth = 3;
+    const k = clamp(o.r / o.max, 0, 1);
+    ctx.strokeStyle = rgba(o.couleur, (1 - k) * 0.75);
+    ctx.lineWidth = 0.6 + 5 * (1 - k);
     ctx.beginPath();
     ctx.arc(o.x - cam.x, o.y - cam.y, o.r, 0, TAU);
     ctx.stroke();
+    if (k < 0.2) continue;
+    ctx.strokeStyle = rgba(o.couleur, (1 - k) * 0.3);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(o.x - cam.x, o.y - cam.y, o.r * 0.72, 0, TAU);
+    ctx.stroke();
   }
 
-  // --- particules ---
+  // --- particules : des étincelles, qui rapetissent en refroidissant ---
   for (const q of partie.particules) {
     const a = clamp(q.vie / q.max, 0, 1);
-    ctx.fillStyle = rgba(q.couleur, a * 0.9);
-    if (q.forme === 'trait') ctx.fillRect(q.x - cam.x - 1, q.y - cam.y - 4, 2, 8);
-    else {
+    const qx = q.x - cam.x;
+    const qy = q.y - cam.y;
+    if (q.forme === 'trait') {
+      // un trait suit sa course, au lieu de tomber toujours droit
+      const v = Math.hypot(q.vx, q.vy) || 1;
+      ctx.strokeStyle = rgba(q.couleur, a * 0.9);
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(q.x - cam.x, q.y - cam.y, 2.6 * a + 0.7, 0, TAU);
+      ctx.moveTo(qx, qy);
+      ctx.lineTo(qx - (q.vx / v) * 9 * a, qy - (q.vy / v) * 9 * a);
+      ctx.stroke();
+    } else {
+      poserHalo(ctx, qx, qy, 3 + 8 * a, q.couleur, a * 0.75);
+      ctx.fillStyle = rgba(q.couleur, a);
+      ctx.beginPath();
+      ctx.arc(qx, qy, 0.5 + 1.9 * a, 0, TAU);
       ctx.fill();
     }
   }
+  dessinerPoussiere(ecran, temps);
 
   /* ---- calque d'obscurité ---- */
   // LES TROUS S'ACCUMULENT À PART, et on les ôtera tous ensemble, adoucis.
@@ -552,8 +588,20 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
   // couloir d'à côté à travers un mur. Il se recalcule à chaque image, lui,
   // puisqu'il se déplace.
   if (r > 1) {
-    joueur.rayonsHalo = portéesRond(zone, joueur.x, joueur.y, r);
-    percerRond(tctx, jx, jy, r, 1, joueur.rayonsHalo, ecran, zone, joueur.x, joueur.y);
+    joueur.rayonsHalo = portéesRond(zone, joueur.x, joueur.y, r, true);
+    percerRond(
+      tctx,
+      jx,
+      jy,
+      r,
+      1,
+      joueur.rayonsHalo,
+      ecran,
+      zone,
+      joueur.x,
+      joueur.y,
+      true,
+    );
   }
   if (portee)
     percerCone(
@@ -594,6 +642,17 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
       b.x,
       b.y,
     );
+  // Le Seuil luit de ce qu'on y a mis : vide, il reste dans le noir.
+  if (zone.sortie.lumieres > 0) {
+    const part = clamp(zone.sortie.lumieres / zone.requis, 0, 1);
+    percerDisque(
+      tctx,
+      zone.sortie.x - cam.x,
+      zone.sortie.y - cam.y,
+      zone.sortie.r * (1.7 + part * 1.4),
+      0.35 + part * 0.6,
+    );
+  }
   // La pierre en vol et sa trace. Sans ça on lance dans le noir et on ne
   // sait jamais où c'est retombé — or c'est précisément l'information dont on
   // a besoin pour décider par où passer.
@@ -696,6 +755,14 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
       const de = partie.fil[i - 1];
       const vers = partie.fil[i];
       if (!de || !vers) continue;
+      // jusqu'à neuf cents segments : on ne trace que ceux de l'écran
+      if (
+        (de.x < cam.x && vers.x < cam.x) ||
+        (de.y < cam.y && vers.y < cam.y) ||
+        (de.x > cam.x + W && vers.x > cam.x + W) ||
+        (de.y > cam.y + H && vers.y > cam.y + H)
+      )
+        continue;
       const t = i / partie.fil.length;
       ctx.strokeStyle = rgba(f.couleur, 0.04 + t * 0.16);
       ctx.lineWidth = 1 + t * 1.6;
@@ -773,7 +840,7 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
       // Un murmure apparaît en fondu et repart en fondu : il ne doit jamais
       // « claquer » à l'écran comme une notification.
       const a = clamp(Math.min(f.vie / 1.4, (f.max - f.vie) / 0.5), 0, 1) * 0.92;
-      ctx.font = 'italic 400 14px Georgia, serif';
+      ctx.font = `italic 500 15px ${RECIT}`;
       const lignes = decouper(f.texte, 30);
       // Le bloc se construit VERS LE HAUT depuis son point d'ancrage, et il
       // est ramené dans l'écran : une phrase dite au bord de la carte partait
@@ -791,9 +858,13 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
         );
       }
     } else {
-      const a = clamp(f.vie / f.max, 0, 1);
-      ctx.font = '700 15px system-ui, sans-serif';
-      texteCerne(ecran, f.texte, f.x - cam.x, f.y - cam.y, rgba(f.couleur, a), 3);
+      // un gain : il saute, il reste le temps d'être lu, il s'efface
+      const a = clamp((f.vie / f.max) * 2.2, 0, 1);
+      const e = rebondir((f.max - f.vie) / 0.28);
+      ctx.translate(f.x - cam.x, f.y - cam.y);
+      ctx.scale(e, e);
+      ctx.font = `900 17px ${TITRAGE}`;
+      texteCerne(ecran, f.texte, 0, 0, rgba(f.couleur, a), 4);
     }
     ctx.restore();
   }
@@ -828,7 +899,7 @@ function dessinerTout(ecran: Ecran, partie: Partie, temps: number): void {
     ctx.strokeStyle = ouverte ? 'rgba(255,233,168,0.65)' : 'rgba(255,233,168,0.3)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(zone.sortie.x - cam.x, zone.sortie.y - cam.y, zone.sortie.r * pulse, 0, TAU);
+    ctx.arc(zone.sortie.x - cam.x, zone.sortie.y - cam.y, zone.sortie.r * 1.23, 0, TAU);
     ctx.stroke();
     // une fois le quota atteint, une flèche au bord de l'écran pour ne pas
     // finir la zone à errer

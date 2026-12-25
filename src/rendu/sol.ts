@@ -12,6 +12,7 @@ import type { Partie } from '../coeur/types.js';
 import { decors } from './decors.js';
 import type { Ecran } from './ecran.js';
 import { humidite, semerMousse } from './mousse.js';
+import { dessinerParois } from './parois.js';
 import { type Pinceau, poserLePlancher } from './plancher.js';
 import { hasard, varianteDe } from './semis.js';
 import { ornements, tuiles, VARIANTES_GARNITURE, variante } from './tuiles.js';
@@ -103,6 +104,61 @@ const HASARD = hasard;
 const variantePosee = (cx: number, cy: number, sel: number): number =>
   varianteDe(cx, cy, sel + 17, VARIANTES_GARNITURE);
 
+/**
+ * CE QUI POUSSE SUR UNE CASE DE MUR. Appelée deux fois : une fois pour le
+ * dessus, cuite dans le bloc, et une fois par-dessus la face dressée par
+ * `parois.ts` — sinon la brique passerait devant le lierre.
+ */
+function garnirMur(ecran: Pinceau, partie: Partie, cx: number, cy: number): void {
+  const { ctx, cam } = ecran;
+  const zone = partie.zone;
+  const g = ornements();
+  const d = decors();
+  const t = tuiles();
+  const pierre = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= zone.cols || y >= zone.lignes || zone.mur[y][x] === 1;
+  const poser = (
+    planche: HTMLCanvasElement,
+    v: number,
+    x: number,
+    y: number,
+    bas = 0,
+  ): void => {
+    ctx.drawImage(
+      planche,
+      v * t.taille,
+      0,
+      t.taille,
+      t.taille,
+      x * CASE - cam.x,
+      (y + bas) * CASE - cam.y,
+      CASE + 1,
+      CASE + 1,
+    );
+  };
+  // UNE PAROI QU'ON VOIT DE FACE : celle qui a du sol sous elle. Sur une
+  // pierre enfouie, une liane serait dessinée dans le noir pour rien.
+  const deFace = !pierre(cx, cy + 1);
+  const h = HASARD(cx, cy, 1);
+  // LE LIERRE SUIT L'EAU, comme la mousse. Il était tiré au hasard sur
+  // une paroi sur huit, partout pareil ; depuis que la mousse ne pousse
+  // plus que là où c'est humide, les murs avaient presque perdu leur
+  // vert. Il couvre maintenant jusqu'à deux parois sur cinq dans les
+  // coins humides, et en garde une sur neuf là où c'est sec : les murs
+  // verts et les sols verts se retrouvent aux mêmes endroits.
+  const pL = deFace ? 0.11 + 0.29 * humidite(cx + 0.5, cy + 1) : 0;
+  // Il part de l'arête et PEND SUR LA FACE : c'est là qu'on le voit.
+  if (h < pL) poser(g.lierre, variantePosee(cx, cy, 1), cx, cy, 0.2);
+  else if (deFace && h < pL + 0.11) poser(g.suintement, variantePosee(cx, cy, 2), cx, cy);
+  else if (h < pL + 0.17 && (deFace || !pierre(cx, cy - 1)))
+    poser(g.racines, variantePosee(cx, cy, 3), cx, cy);
+  // UNE APPLIQUE DÉCROCHÉE, et rien d'autre au mur. Posée APRÈS ce qui
+  // pousse, pour ne pas changer la fréquence du lierre : la pierre se
+  // couvre d'abord, l'objet vient combler.
+  else if (deFace && d && h < pL + 0.195)
+    poser(d.applique, variantePosee(cx, cy, 7), cx, cy);
+}
+
 function poserGarnitures(
   ecran: Pinceau,
   partie: Partie,
@@ -113,7 +169,6 @@ function poserGarnitures(
 ): void {
   const { ctx, cam } = ecran;
   const zone = partie.zone;
-  const g = ornements();
   // Les lampes sont une image à charger, pas un calcul : `null` tant qu'elle
   // n'est pas là, et la pierre se garnit alors comme avant.
   const d = decors();
@@ -128,29 +183,8 @@ function poserGarnitures(
 
   for (let cy = c0y; cy <= c1y; cy++)
     for (let cx = c0x; cx <= c1x; cx++) {
-      const mur = zone.mur[cy][cx] === 1;
-      if (mur) {
-        // UNE PAROI QU'ON VOIT DE FACE : celle qui a du sol sous elle. Sur une
-        // pierre enfouie, une liane serait dessinée dans le noir pour rien.
-        const deFace = !pierre(cx, cy + 1);
-        const h = HASARD(cx, cy, 1);
-        // LE LIERRE SUIT L'EAU, comme la mousse. Il était tiré au hasard sur
-        // une paroi sur huit, partout pareil ; depuis que la mousse ne pousse
-        // plus que là où c'est humide, les murs avaient presque perdu leur
-        // vert. Il couvre maintenant jusqu'à deux parois sur cinq dans les
-        // coins humides, et en garde une sur neuf là où c'est sec : les murs
-        // verts et les sols verts se retrouvent aux mêmes endroits.
-        const pL = deFace ? 0.11 + 0.29 * humidite(cx + 0.5, cy + 1) : 0;
-        if (h < pL) poser(g.lierre, variantePosee(cx, cy, 1), cx, cy);
-        else if (deFace && h < pL + 0.11)
-          poser(g.suintement, variantePosee(cx, cy, 2), cx, cy);
-        else if (h < pL + 0.17 && (deFace || !pierre(cx, cy - 1)))
-          poser(g.racines, variantePosee(cx, cy, 3), cx, cy);
-        // UNE APPLIQUE DÉCROCHÉE, et rien d'autre au mur. Posée APRÈS ce qui
-        // pousse, pour ne pas changer la fréquence du lierre : la pierre se
-        // couvre d'abord, l'objet vient combler.
-        else if (deFace && d && h < pL + 0.195)
-          poser(d.applique, variantePosee(cx, cy, 7), cx, cy);
+      if (zone.mur[cy][cx] === 1) {
+        garnirMur(ecran, partie, cx, cy);
         continue;
       }
       // LES LAMPES MORTES vont PARTOUT. Le premier jet ne les posait
@@ -242,7 +276,7 @@ function dessinerMatiere(
       if (mur && !borde(cx, cy)) continue;
       const v = variante(cx, cy);
       ctx.drawImage(
-        mur ? t.mur : t.sol,
+        mur ? t.dessus : t.sol,
         v * t.taille,
         0,
         t.taille,
@@ -340,7 +374,11 @@ export function dessinerSol(
   // son état : quand elle arrive, les blocs déjà peints sans elle se repeignent.
   poserLePlancher(ecran, partie, c0x, c1x, c0y, c1y, dessinerMatiere, decors() ? 1 : 0);
 
-  // Et ce qui bouge, en direct, par-dessus.
+  // Et ce qui bouge, en direct, par-dessus. Les faces des murs d'abord : elles
+  // glissent avec Falot, donc rien d'elles ne peut être cuit dans un bloc.
+  dessinerParois(ecran, partie, c0x, c1x, c0y, c1y, (cx, cy) =>
+    garnirMur(ecran, partie, cx, cy),
+  );
   const { ctx, cam } = ecran;
   const zone = partie.zone;
 
